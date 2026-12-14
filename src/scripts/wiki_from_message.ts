@@ -1,15 +1,22 @@
 import {
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
+  MediaGalleryBuilder,
   Message,
   MessageCreateOptions,
   MessageFlags,
   SeparatorSpacingSize,
 } from "discord.js";
-import showdown from "showdown";
 import jsdom from "jsdom";
+import showdown from "showdown";
 import wikijs_hash from "./wikijs_hash.js";
+import { parseColor } from "./color.js";
+
+type WikiReply = Pick<MessageCreateOptions, "components" | "files"> & {
+  flags: MessageFlags.IsComponentsV2[];
+};
 
 function request(path: string, options?: RequestInit) {
   return fetch(path, {
@@ -22,12 +29,62 @@ function request(path: string, options?: RequestInit) {
 }
 
 /**
+ * Gets an image from a wiki path, returning the file
+ * object from the server
+ */
+async function getImageFromPath(path: string, site: { id: string }) {
+  const url = new URL(path, process.env.WIKI_URL);
+  const fileName = url.pathname.split("/").pop();
+  if (!fileName) {
+    console.error("Invalid file name from URL", url);
+    return null;
+  }
+
+  const query = new URLSearchParams();
+  // Use the path based on the URL
+  // /_files/PATH/filename.ext => PATH
+  query.set("parentPath", "/" + url.pathname.split("/").slice(2, -1).join("/"));
+  // Only return images (assets)
+  query.set("types", "asset");
+  // Exclude additional assets
+  query.set("includeAncestors", "false");
+  query.set("includeRootFolders", "false");
+
+  // Fetch the tree
+  const tree = await request(
+    `${process.env.WIKI_URL}/_api/sites/${site.id}/tree?${query.toString()}`,
+  )
+    .then((r) => r.json())
+    .catch(() => null);
+  if (!tree || !Array.isArray(tree) || tree.length === 0) {
+    console.error(
+      "Invalid response from tree API",
+      url.pathname.split("/").slice(0, -1).join("/"),
+      tree,
+    );
+    return null;
+  }
+
+  const file = tree.find((f) => f.type === "asset" && f.fileName === fileName);
+  if (!file) {
+    console.error("File not found in tree");
+    return null;
+  }
+
+  return file as {
+    // We only type the properties we need
+    id: string;
+    fileExt: string;
+    mimeType: string;
+  };
+}
+
+/**
  * Identifies a wiki URL and fetches the page's content,
- * returning {@link MessageCreateOptions} for use in a reply
+ * returning {@link WikiReply} for use in a reply
  * @param {Message} message Discord message to parse
- * @returns {Promise<MessageCreateOptions | void>} The
- * message options to reply with, or void if no wiki content
- * was found
+ * @returns {Promise<WikiReply | void>} The message options
+ * to reply with, or void if no wiki content was found
  * @example
  * ```js
  * const wikiData = await wiki_from_message(message);
@@ -36,10 +93,9 @@ function request(path: string, options?: RequestInit) {
  * }
  * ```
  */
-export default async function (
-  message: Message,
-): Promise<MessageCreateOptions | void> {
+export default async function (message: Message): Promise<WikiReply | void> {
   if (!process.env.WIKI_URL || !process.env.WIKI_KEY) {
+    console.error("No WIKI_URL or WIKI_KEY set in environment");
     return;
   }
 
@@ -99,6 +155,7 @@ export default async function (
     )
     .catch((err) => console.error("Failed to fetch wiki page", url, err));
   if (!page) {
+    console.error("Invalid response from page API", url, page);
     return;
   }
 
@@ -108,6 +165,46 @@ export default async function (
     return;
   }
 
+  // If we have images, show them via JSDOM queries
+  const images = new jsdom.JSDOM(page.render).window.document.querySelectorAll(
+    "img",
+  );
+  const files = [] as AttachmentBuilder[];
+  // Prepare the images for inclusion in the reply (We read
+  // them later for inclusion in the container)
+  for (const imageData of images) {
+    if (!imageData.src) continue;
+
+    // Fetch the content
+    const image = await getImageFromPath(imageData.src, site);
+    if (!image) {
+      console.error("Failed to fetch image from path", imageData.src, url);
+      continue;
+    }
+
+    // Fetch the actual file content
+    const fileContent = await request(
+      `${process.env.WIKI_URL}/_api/sites/${site.id}/assets/${image.id}/content`,
+    )
+      .then((r) => r.arrayBuffer())
+      .catch((err) =>
+        console.error("Failed to fetch image content", imageData.src, url, err),
+      );
+    if (!fileContent) {
+      console.error("Failed to fetch image content", imageData.src, url);
+      continue;
+    }
+
+    files.push(
+      new AttachmentBuilder(Buffer.from(fileContent), {
+        name: `${image.id}.${image.fileExt}`,
+        // Don't use alt text if it looks like a file name
+        description: imageData.alt.match(/\.\w+$/) ? undefined : imageData.alt,
+      }),
+    );
+  }
+
+  // Convert the content to markdown
   const content = new showdown.Converter().makeMarkdown(
     page.render,
     new jsdom.JSDOM().window.document,
@@ -122,9 +219,20 @@ export default async function (
       /> (Note|Tip|Important|Warning|Caution)\n(> ([^\n]+)?\n?)+/g,
       "",
     )
+    // Remove spoiler tags
+    .replaceAll("SPOILER ", "")
+    // Replace images
+    .replaceAll(
+      /!\[([^\]]*)\]\(<([^)]+)>\)/g,
+      `[$1](${url.protocol}//${url.host}$2)`,
+    )
     // Remove extraneous newlines
     .replaceAll(/\n{2,}/g, "\n");
 
+  // Prepare the wiki content container
+  const color = parseColor(
+    page.iconColor || site.theme.colorPrimary || "#000000",
+  );
   const container = new ContainerBuilder()
     .addTextDisplayComponents((text) =>
       // Wiki content, trimmed if needed
@@ -151,12 +259,26 @@ export default async function (
         `Updated: <t:${Math.floor(new Date(page.updatedAt).getTime() / 1000)}:F>`,
       ),
     )
-    .setAccentColor(
-      Number(`0x${page.iconColor || site.theme.colorPrimary || "000000"}`),
+    .setAccentColor(color ? [color.r, color.g, color.b] : undefined);
+
+  // Add files as needed
+  if (files.length > 0) {
+    container.spliceComponents(
+      1,
+      0,
+      new MediaGalleryBuilder().addItems(
+        files.map((file) => ({
+          media: { url: `attachment://${file.name}` },
+          description: file.description?.replace("SPOILER ", "") || undefined,
+          spoiler: file.description?.startsWith("SPOILER ") || undefined,
+        })),
+      ),
     );
+  }
 
   return {
     components: [container],
     flags: [MessageFlags.IsComponentsV2],
+    files: files,
   };
 }

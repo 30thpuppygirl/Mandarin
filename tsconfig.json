@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "allowJs": true,
     "rootDir": "src",
     "outDir": "dist",
     "module": "NodeNext",
@@ -8,5 +9,5 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "exclude": ["eslint.config.mts"]
+  "exclude": ["dist", "eslint.config.mts"]
 }
