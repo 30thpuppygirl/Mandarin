@@ -1,0 +1,12 @@
+{
+  "configurations": [
+    {
+      "name": "Start Program",
+      "program": "${workspaceFolder}/dist/index.js",
+      "request": "launch",
+      "skipFiles": ["<node_internals>/**"],
+      "envFile": "${workspaceFolder}/.env",
+      "type": "node"
+    }
+  ]
+}

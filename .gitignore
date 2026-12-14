@@ -1,0 +1,12 @@
+dist/
+node_modules/
+.vscode/settings.json
+
+# Consider setting "editor.formatOnSave" to true
+
+.env
+tsconfig.tsbuildinfo
+mastermind.json
+
+.DS_Store
+Thumbs.db

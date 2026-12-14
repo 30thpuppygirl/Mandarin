@@ -1,0 +1,69 @@
+{
+  "name": "VRP_Mandarin",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "prepare": "pnpm husky && pnpm husky install",
+    "build": "pnpm tsc -b -v",
+    "start": "node dist/index.js",
+    "test": "node --test dist/helpers/*.js",
+    "lint": "pnpm eslint --fix ./src && pnpm prettier --write ./src"
+  },
+  "license": "CC BY-SA 4.0",
+  "engineStrict": true,
+  "engines": {
+    "packageManager": "pnpm@12.28.0",
+    "runtime": {
+      "name": "node",
+      "version": "26.15.0",
+      "onFail": "download"
+    }
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "download"
+    },
+    "runtime": {
+      "name": "node",
+      "version": "26.15.0",
+      "onFail": "download"
+    }
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "0.5.1",
+    "discord.js": "14.28.1",
+    "dotenv": "18.0.10",
+    "jsdom": "^31.2.0",
+    "mysql2": "3.26.6",
+    "ollama": "0.6.4",
+    "sequelize": "6.37.8",
+    "showdown": "^2.1.0",
+    "typescript": "6.0.3",
+    "uuid": "14.0.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "26.6.12",
+    "@types/showdown": "^2.0.6",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.0",
+    "husky": "9.1.7",
+    "jiti": "2.7.0",
+    "lint-staged": "17.7.0",
+    "prettier": "3.10.2",
+    "sequelize-auto": "0.8.8",
+    "typescript-eslint": "8.75.0"
+  },
+  "lint-staged": {
+    "*.js": "pnpm eslint --cache --fix",
+    "*.{js,css,md}": "pnpm prettier --write"
+  },
+  "type": "module"
+}
