@@ -68,7 +68,7 @@ export default async (
       }
       case "update": {
         await interaction
-          .update(effect.payload)
+          .editReply(effect.payload)
           .catch((err) =>
             console.error("Failed to update Shoggoth interaction", err),
           );
