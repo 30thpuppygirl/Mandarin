@@ -46,7 +46,7 @@ export default async function (_: Mandarin, message: Message) {
   if (message.author.bot) return;
   if (!process.env.WIKI_URL || !process.env.WIKI_KEY) return;
 
-  const wikiRegex = new RegExp(`(?:${process.env.WIKI_URL})/(.+)`);
+  const wikiRegex = new RegExp(`(${process.env.WIKI_URL}/[^\\s>)]+)`);
   if (!message.content.startsWith(process.env.WIKI_URL)) {
     // No match at all
     if (!wikiRegex.test(message.content)) {

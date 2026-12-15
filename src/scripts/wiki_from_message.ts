@@ -99,7 +99,7 @@ export default async function (message: Message): Promise<WikiReply | void> {
     return;
   }
 
-  const wikiRegex = new RegExp(`(?:${process.env.WIKI_URL})/(.+)`);
+  const wikiRegex = new RegExp(`(${process.env.WIKI_URL}/[^\\s>)]+)`);
 
   // Match the URL because *somehow* we want it
   const rawUrl = wikiRegex.exec(message.content)?.[0];
