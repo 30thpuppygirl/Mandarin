@@ -4,7 +4,7 @@ export type ShoggothRequest = {
   guild: string | null;
   channel: string | null;
   manager: boolean;
-  kind?: "command" | "button" | "modal";
+  kind: "command" | "button" | "modal" | "stringSelect";
   sub?: string;
   options?: Record<string, { id?: string; bot?: boolean } | string>;
   customId?: string;

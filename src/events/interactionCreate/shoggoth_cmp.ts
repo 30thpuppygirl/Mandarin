@@ -5,13 +5,13 @@ export default async (
   client: Client,
   interaction: Interaction,
 ): Promise<void> => {
-  if (!interaction.isButton()) return;
+  if (!interaction.isButton() && !interaction.isStringSelectMenu()) return;
   if (!interaction.guild) return;
 
   if (!interaction.customId.startsWith("shoggoth-")) return;
 
   const body = {
-    kind: "button",
+    kind: interaction.isButton() ? "button" : "stringSelect",
     requestId: interaction.id,
     message: interaction.message?.id,
     user: interaction.user.id,
@@ -19,6 +19,12 @@ export default async (
     channel: interaction.channelId,
     customId: interaction.customId,
     manager: interaction.memberPermissions?.has("ManageGuild") ?? false,
+    fields: interaction.isStringSelectMenu()
+      ? interaction.values.map((value) => ({
+          id: value,
+          bot: value.startsWith("bot:"),
+        }))
+      : undefined,
   } as ShoggothRequest;
 
   const opensModal = interaction.customId.includes(":raise:");
