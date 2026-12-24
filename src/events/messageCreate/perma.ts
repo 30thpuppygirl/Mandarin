@@ -10,7 +10,7 @@ import {
 import uniqueArray from "../../helpers/uniqueArray.js";
 
 const MATCHER =
-  /(?:<#(\d+)>|https?:\/\/(?:\w+\.)?discord\.com\/channels\/(?:\d+)(?:\/\d+)?\/(\d+))/g;
+  /(?:<#(\d+)>|https?:\/\/(?:\w+\.)?discord\.com\/channels\/(?:\d+)\/(\d+)(?:\/\d+)?)/g;
 
 // Utility to extract pred and prey IDs from message content
 function extractIdsFromContent(content: string): {
