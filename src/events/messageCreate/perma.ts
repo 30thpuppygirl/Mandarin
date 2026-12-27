@@ -6,8 +6,8 @@ import {
   ThreadChannel,
   type Client,
   type Message,
-} from "discord.js";
-import uniqueArray from "../../helpers/uniqueArray.js";
+} from 'discord.js';
+import uniqueArray from '../../helpers/uniqueArray.js';
 
 const MATCHER =
   /(?:<#(\d+)>|https?:\/\/(?:\w+\.)?discord\.com\/channels\/(?:\d+)\/(\d+)(?:\/\d+)?)/g;
@@ -19,13 +19,13 @@ function extractIdsFromContent(content: string): {
 } {
   const predIds: string[] = [],
     preyIds: string[] = [];
-  let charType: "pred" | "prey" | null = null;
+  let charType: 'pred' | 'prey' | null = null;
 
-  const lines = content.toLowerCase().split("\n");
+  const lines = content.toLowerCase().split('\n');
   for (const line of lines) {
     // Set the character type for this and the following lines
-    if (line.includes("pred") || line.includes("prey")) {
-      charType = line.includes("pred") ? "pred" : "prey";
+    if (line.includes('pred') || line.includes('prey')) {
+      charType = line.includes('pred') ? 'pred' : 'prey';
     }
     // We haven't hit a valid line yet
     if (!charType) continue;
@@ -40,7 +40,7 @@ function extractIdsFromContent(content: string): {
       matchMade = true;
 
       // Add matched ID to array
-      if (charType === "pred") {
+      if (charType === 'pred') {
         predIds.push(channelMatch || urlMatch);
       } else {
         preyIds.push(channelMatch || urlMatch);
@@ -88,11 +88,10 @@ export default async function (client: Client, message: Message) {
           ? message.thread // Grab existing thread
           : await message.startThread({
               // Make a new one
-              name: message.content.split("\n")[0].slice(0, 97),
-              reason: "Automated scan for pred/prey ID failed",
+              name: message.content.split('\n')[0].slice(0, 97),
+              reason: 'Automated scan for pred/prey ID failed',
             });
-      if (!thread)
-        throw new Error("Somehow failed to get the thread for perma feedback");
+      if (!thread) throw new Error('Somehow failed to get the thread for perma feedback');
       if (!thread.isSendable()) {
         return;
       }
@@ -100,7 +99,7 @@ export default async function (client: Client, message: Message) {
         content: `<:yellow:1463381940978716693> | ${message.author.toString()}, ${content}`,
       });
     } catch (err: unknown) {
-      console.error("Failed to send notification", (err as Error).stack || err);
+      console.error('Failed to send notification', (err as Error).stack || err);
     }
   }
 
@@ -113,19 +112,19 @@ export default async function (client: Client, message: Message) {
       return;
     }
     // no-op unless dev
-    if (message.author.id !== "638180379215396875") {
+    if (message.author.id !== '638180379215396875') {
       // added in case i build this by mistake
-      console.warn("Private thread skipped!");
+      console.warn('Private thread skipped!');
       return;
     }
     // don't fire on random threads
     if (message.channel.parentId !== process.env.DISCORD_PERMA) {
-      console.warn("Private thread skipped, not in perma channel");
+      console.warn('Private thread skipped, not in perma channel');
       return;
     }
 
     makeThreadAndSend(
-      "Tangerine authorised private post. No action to take unless other messages appear, pinging her for vis",
+      'Tangerine authorised private post. No action to take unless other messages appear, pinging her for vis'
     );
   } else {
     if (message.channel.id !== process.env.DISCORD_PERMA) {
@@ -173,7 +172,7 @@ export default async function (client: Client, message: Message) {
 
   // Eagerly fetch all prey threads
   let preyThreads = (await Promise.all(
-    preyIds.map((preyId) => client.channels.fetch(preyId).catch(() => null)),
+    preyIds.map((preyId) => client.channels.fetch(preyId).catch(() => null))
   )) as ThreadChannel<true>[];
   // Basic filtration
   const invalidPrey = preyThreads.filter(
@@ -181,13 +180,11 @@ export default async function (client: Client, message: Message) {
       !prey || // It must exist
       !prey.isThread() || // Forum posts (threads)
       !prey.parent || // Must have a parent
-      prey.parent.type !== ChannelType.GuildForum, // Must be a forum channel
+      prey.parent.type !== ChannelType.GuildForum // Must be a forum channel
   );
   if (invalidPrey.length === preyThreads.length) {
     // All prey are invalid. Stop processing.
-    makeThreadAndSend(
-      `prey ID is invalid - ${invalidPrey.map((prey) => prey?.id).join(", ")}`,
-    );
+    makeThreadAndSend(`prey ID is invalid - ${invalidPrey.map((prey) => prey?.id).join(', ')}`);
     return;
   } else if (invalidPrey.length > 0) {
     // Otherwise, we can toss them aside
@@ -198,7 +195,7 @@ export default async function (client: Client, message: Message) {
   const selfOwned = preyThreads.filter((prey) => prey.ownerId === pred.ownerId);
   if (selfOwned.length > 0) {
     makeThreadAndSend(
-      `one or more prey share the pred's author - ${selfOwned.map((prey) => prey.id).join(", ")}`,
+      `one or more prey share the pred's author - ${selfOwned.map((prey) => prey.id).join(', ')}`
     );
     return;
   }
@@ -216,9 +213,7 @@ export default async function (client: Client, message: Message) {
 
     // Can't find the prey's owner in the list of mentions
     if (!message.mentions.parsedUsers.has(prey.ownerId)) {
-      makeThreadAndSend(
-        `prey owner is not mentioned in message - <#${prey.id}>`,
-      );
+      makeThreadAndSend(`prey owner is not mentioned in message - <#${prey.id}>`);
       return;
     }
   }
@@ -234,13 +229,12 @@ export default async function (client: Client, message: Message) {
     const tags = prey.parent.availableTags;
     const specialTags = {
       "Perma'd": tags.find((tag) => tag.name === "Perma'd")?.id,
-      "No Ticket": tags.find((tag) => tag.name === "No Ticket")?.id,
-      "Ticket Available": tags.find((tag) => tag.name === "Ticket Available")
-        ?.id,
-      Retired: tags.find((tag) => tag.name === "Retired")?.id,
+      'No Ticket': tags.find((tag) => tag.name === 'No Ticket')?.id,
+      'Ticket Available': tags.find((tag) => tag.name === 'Ticket Available')?.id,
+      Retired: tags.find((tag) => tag.name === 'Retired')?.id,
     } as Record<string, string>;
 
-    if (prey.appliedTags.includes(specialTags["Retired"])) {
+    if (prey.appliedTags.includes(specialTags['Retired'])) {
       // console.warn("Nothing for me to do, retired");
       makeThreadAndSend(`prey ID is retired - ${prey.url}`);
       continue;
@@ -248,30 +242,27 @@ export default async function (client: Client, message: Message) {
       // console.warn("Nothing for me to do, already perma'd");
       makeThreadAndSend(`prey ID is perma'd - ${prey.url}`);
       continue;
-    } else if (prey.appliedTags.includes(specialTags["No Ticket"])) {
+    } else if (prey.appliedTags.includes(specialTags['No Ticket'])) {
       await prey.setAppliedTags(
         uniqueArray([
           specialTags["Perma'd"],
-          ...prey.appliedTags.filter((tag) =>
-            Object.values(specialTags).every((t) => t !== tag),
-          ),
+          ...prey.appliedTags.filter((tag) => Object.values(specialTags).every((t) => t !== tag)),
         ]),
-        "Character perma'd with no ticket",
+        "Character perma'd with no ticket"
       );
       await prey.send({
-        content:
-          "<:red:1463381995596812389> | *No ticket to prevent the inevitable.*",
+        content: '<:red:1463381995596812389> | *No ticket to prevent the inevitable.*',
       });
-    } else if (prey.appliedTags.includes(specialTags["Ticket Available"])) {
+    } else if (prey.appliedTags.includes(specialTags['Ticket Available'])) {
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
-          .setCustomId("ticket_yes")
-          .setLabel("Using my ticket")
+          .setCustomId('ticket_yes')
+          .setLabel('Using my ticket')
           .setStyle(ButtonStyle.Primary),
         new ButtonBuilder()
-          .setCustomId("ticket_no")
-          .setLabel("Not using my ticket")
-          .setStyle(ButtonStyle.Danger),
+          .setCustomId('ticket_no')
+          .setLabel('Not using my ticket')
+          .setStyle(ButtonStyle.Danger)
       );
       const msg = `<a:flashing_yellow:1463381971051745576> | *The conductor's PA approaches,* "Tickets please!"\n-# cc; <@${prey.ownerId}>`;
       await prey.send({ content: msg, components: [row] });
@@ -280,15 +271,13 @@ export default async function (client: Client, message: Message) {
       await prey.setAppliedTags(
         uniqueArray([
           specialTags["Perma'd"],
-          ...prey.appliedTags.filter((tag) =>
-            Object.values(specialTags).every((t) => t !== tag),
-          ),
+          ...prey.appliedTags.filter((tag) => Object.values(specialTags).every((t) => t !== tag)),
         ]),
-        "Character perma'd with no ticket",
+        "Character perma'd with no ticket"
       );
       await prey.send({
         content:
-          "<:red:1463381995596812389> | *No ticket to prevent the inevitable.*\n-# Approval was not granted, so no ticket can be used",
+          '<:red:1463381995596812389> | *No ticket to prevent the inevitable.*\n-# Approval was not granted, so no ticket can be used',
       });
     }
 

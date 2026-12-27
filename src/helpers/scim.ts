@@ -1,4 +1,4 @@
-import { ScimBulkOperation, ScimGroup, ScimUser } from "../types.js";
+import { ScimBulkOperation, ScimGroup, ScimUser } from '../types.js';
 
 /**
  * Fetches a SCIM resource from the configured SCIM endpoint
@@ -7,18 +7,13 @@ import { ScimBulkOperation, ScimGroup, ScimUser } from "../types.js";
  * @returns The fetch Response object
  * @see {@link bulkRequest() `bulkRequest()`} for bulk requests
  */
-export async function request(
-  path: string,
-  options?: RequestInit,
-): Promise<Response> {
+export async function request(path: string, options?: RequestInit): Promise<Response> {
   if (!process.env.WIKI_URL || !process.env.WIKI_KEY) {
-    throw new Error("WIKI_URL or WIKI_KEY environment variables are not set.");
+    throw new Error('WIKI_URL or WIKI_KEY environment variables are not set.');
   }
 
   // If partial, prepend WIKI_URL. Otherwise, use as is
-  const url = path.startsWith("/")
-    ? process.env.WIKI_URL + "/_scim/v2" + path
-    : path;
+  const url = path.startsWith('/') ? process.env.WIKI_URL + '/_scim/v2' + path : path;
   // This is literally just a fetch wrapper
   return fetch(url, {
     ...options,
@@ -35,17 +30,15 @@ export async function request(
  * @returns The fetch Response object
  * @see {@link request() `request()`} for single requests
  */
-export async function bulkRequest(
-  Operations: ScimBulkOperation[],
-): Promise<Response> {
-  return request("/Bulk", {
-    method: "POST",
+export async function bulkRequest(Operations: ScimBulkOperation[]): Promise<Response> {
+  return request('/Bulk', {
+    method: 'POST',
     headers: {
-      "content-type": "application/json",
+      'content-type': 'application/json',
     },
     body: JSON.stringify({
       Operations,
-      schemas: ["urn:ietf:params:scim:api:messages:2.0:BulkRequest"],
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:BulkRequest'],
     }),
   });
 }
@@ -68,7 +61,7 @@ export async function getUser(userId: string): Promise<ScimUser | null> {
       return null;
     })
     .catch((err) => {
-      console.error("Failed to get user from wiki SCIM", err);
+      console.error('Failed to get user from wiki SCIM', err);
       return null;
     });
 }
@@ -79,19 +72,17 @@ export async function getUser(userId: string): Promise<ScimUser | null> {
  * @returns {Record<string, ScimUser | null>} A record of SCIM user objects
  * @see {@link getUser() `getUser()`} for single fetching
  */
-export async function bulkGetUsers(
-  userIds: string[],
-): Promise<Record<string, ScimUser | null>> {
+export async function bulkGetUsers(userIds: string[]): Promise<Record<string, ScimUser | null>> {
   // Create the fetch operation for each user ID
   const operations = userIds.map((userId) => {
     const filter = new URLSearchParams({
       filter: `userName eq "discord+${userId}@wikijs.local"`,
     });
     return {
-      method: "GET",
+      method: 'GET',
       path: `/Users?${filter.toString()}`,
     } as {
-      method: "GET";
+      method: 'GET';
       path: string;
     };
   });
@@ -99,7 +90,7 @@ export async function bulkGetUsers(
   const resp = await bulkRequest(operations)
     .then((r) => r.json())
     .catch((err) => {
-      console.error("Failed to bulk get users from wiki SCIM", err);
+      console.error('Failed to bulk get users from wiki SCIM', err);
       return { Operations: [] };
     });
 
@@ -113,17 +104,16 @@ export async function bulkGetUsers(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       acc[userId] = resp.Operations.find((op: any) => {
         return (
-          op.method === "GET" &&
+          op.method === 'GET' &&
           Array.isArray(op.response?.Resources) &&
           op.response.Resources.some(
-            (user: ScimUser) =>
-              user.userName === `discord+${userId}@wikijs.local`,
+            (user: ScimUser) => user.userName === `discord+${userId}@wikijs.local`
           )
         );
       })?.response?.Resources?.[0] as ScimUser;
       return acc;
     },
-    {} as Record<string, ScimUser | null>,
+    {} as Record<string, ScimUser | null>
   );
 }
 
@@ -146,7 +136,7 @@ export async function getGroup(roleId: string): Promise<ScimGroup | null> {
       return null;
     })
     .catch((err) => {
-      console.error("Failed to get group from wiki SCIM", err);
+      console.error('Failed to get group from wiki SCIM', err);
       return null;
     });
 }
@@ -157,19 +147,17 @@ export async function getGroup(roleId: string): Promise<ScimGroup | null> {
  * @returns {Promise<Record<string, ScimGroup | null>>} A record of SCIM group objects
  * @see {@link getGroup() `getGroup()`} for single fetching
  */
-export async function bulkGetGroups(
-  roleIds: string[],
-): Promise<Record<string, ScimGroup | null>> {
+export async function bulkGetGroups(roleIds: string[]): Promise<Record<string, ScimGroup | null>> {
   // Create the fetch operation for each role ID
   const operations = roleIds.map((roleId) => {
     const filter = new URLSearchParams({
       filter: `displayName eq "${roleId}"`,
     });
     return {
-      method: "GET",
+      method: 'GET',
       path: `/Groups?${filter.toString()}`,
     } as {
-      method: "GET";
+      method: 'GET';
       path: string;
     };
   });
@@ -178,7 +166,7 @@ export async function bulkGetGroups(
   const resp = await bulkRequest(operations)
     .then((r) => r.json())
     .catch((err) => {
-      console.error("Failed to bulk get groups from wiki SCIM", err);
+      console.error('Failed to bulk get groups from wiki SCIM', err);
       return { Operations: [] };
     });
 
@@ -192,15 +180,13 @@ export async function bulkGetGroups(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       acc[roleId] = resp.Operations.find((op: any) => {
         return (
-          op.method === "GET" &&
+          op.method === 'GET' &&
           Array.isArray(op.response?.Resources) &&
-          op.response.Resources.some(
-            (group: ScimGroup) => group.displayName === roleId,
-          )
+          op.response.Resources.some((group: ScimGroup) => group.displayName === roleId)
         );
       })?.response?.Resources?.[0] as ScimGroup;
       return acc;
     },
-    {} as Record<string, ScimGroup | null>,
+    {} as Record<string, ScimGroup | null>
   );
 }

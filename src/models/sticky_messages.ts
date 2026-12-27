@@ -1,5 +1,5 @@
-import * as Sequelize from "sequelize";
-import { DataTypes, Model, Optional } from "sequelize";
+import * as Sequelize from 'sequelize';
+import { DataTypes, Model, Optional } from 'sequelize';
 
 export interface sticky_messagesData {
   content: string;
@@ -10,7 +10,7 @@ export interface sticky_messagesAttributes {
   data: sticky_messagesData;
 }
 
-export type sticky_messagesPk = "channelId";
+export type sticky_messagesPk = 'channelId';
 export type sticky_messagesId = sticky_messages[sticky_messagesPk];
 export type sticky_messagesOptionalAttributes = never;
 export type sticky_messagesCreationAttributes = Optional<
@@ -42,17 +42,17 @@ export class sticky_messages
       },
       {
         sequelize,
-        tableName: "sticky_messages",
+        tableName: 'sticky_messages',
         timestamps: true,
         indexes: [
           {
-            name: "PRIMARY",
+            name: 'PRIMARY',
             unique: true,
-            using: "BTREE",
-            fields: [{ name: "channelId" }],
+            using: 'BTREE',
+            fields: [{ name: 'channelId' }],
           },
         ],
-      },
+      }
     );
   }
 }

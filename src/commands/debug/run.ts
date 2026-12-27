@@ -1,8 +1,8 @@
-import { PublicThreadChannel, TextChannel } from "discord.js";
-import backfill_threads from "../../scripts/backfill_threads.js";
-import process_threads from "../../scripts/process_threads.js";
-import remove_threads from "../../scripts/remove_threads.js";
-import { CommandRunArgs } from "../../types.js";
+import { PublicThreadChannel, TextChannel } from 'discord.js';
+import backfill_threads from '../../scripts/backfill_threads.js';
+import process_threads from '../../scripts/process_threads.js';
+import remove_threads from '../../scripts/remove_threads.js';
+import { CommandRunArgs } from '../../types.js';
 
 export default async ({ client, interaction }: CommandRunArgs) => {
   try {
@@ -12,18 +12,16 @@ export default async ({ client, interaction }: CommandRunArgs) => {
   }
 
   const index =
-    interaction.options.getSubcommandGroup(true) +
-    "_" +
-    interaction.options.getSubcommand(true);
+    interaction.options.getSubcommandGroup(true) + '_' + interaction.options.getSubcommand(true);
 
   switch (index) {
-    case "threads_load": {
-      console.log("Running the oh so special threads_load_threads hook!");
+    case 'threads_load': {
+      console.log('Running the oh so special threads_load_threads hook!');
       let nextLog = 0;
       await backfill_threads({
         client,
-        channelId: interaction.options.getChannel("channel", true).id,
-        userId: interaction.options.getUser("user")?.id,
+        channelId: interaction.options.getChannel('channel', true).id,
+        userId: interaction.options.getUser('user')?.id,
         progress(threadsProcessed, threadsLeft, usersProcessed) {
           if (threadsProcessed < nextLog) return;
           nextLog += threadsProcessed + 10;
@@ -37,19 +35,15 @@ export default async ({ client, interaction }: CommandRunArgs) => {
         },
       });
       interaction.editReply({
-        content: "All threads have been processed!",
+        content: 'All threads have been processed!',
       });
       break;
     }
-    case "threads_add": {
-      const thread = interaction.options.getChannel(
-        "thread",
-        true,
-      ) as PublicThreadChannel;
+    case 'threads_add': {
+      const thread = interaction.options.getChannel('thread', true) as PublicThreadChannel;
       if (!thread.parentId) {
         return interaction.editReply({
-          content:
-            "This thread does not have a parent channel, cannot process.",
+          content: 'This thread does not have a parent channel, cannot process.',
         });
       }
 
@@ -58,19 +52,15 @@ export default async ({ client, interaction }: CommandRunArgs) => {
         client,
       });
       interaction.editReply({
-        content: "Thread has been added to the database!",
+        content: 'Thread has been added to the database!',
       });
       break;
     }
-    case "threads_remove": {
-      const thread = interaction.options.getChannel(
-        "thread",
-        true,
-      ) as PublicThreadChannel;
+    case 'threads_remove': {
+      const thread = interaction.options.getChannel('thread', true) as PublicThreadChannel;
       if (!thread.parentId) {
         return interaction.editReply({
-          content:
-            "This thread does not have a parent channel, cannot process.",
+          content: 'This thread does not have a parent channel, cannot process.',
         });
       }
 
@@ -79,74 +69,74 @@ export default async ({ client, interaction }: CommandRunArgs) => {
         threadId: thread.id,
       });
       interaction.editReply({
-        content: "Thread has been removed from the database!",
+        content: 'Thread has been removed from the database!',
       });
       break;
     }
-    case "events_thread_create": {
+    case 'events_thread_create': {
       try {
         client.emit(
           // @ts-expect-error Manual emit of the threadCreate event
-          "threadCreate",
-          interaction.options.getChannel("thread", true),
+          'threadCreate',
+          interaction.options.getChannel('thread', true)
         );
         interaction.editReply({
-          content: "Thread create event triggered!",
+          content: 'Thread create event triggered!',
         });
-      } catch(err) {
+      } catch (err) {
         interaction.editReply({
           content: `threadCreate event failed to trigger: ${String(err)}`,
         });
       }
       break;
     }
-    case "events_guild_member_remove": {
-      const member = await interaction.guild?.members.fetch(interaction.options.getUser("member", true).id);
+    case 'events_guild_member_remove': {
+      const member = await interaction.guild?.members.fetch(
+        interaction.options.getUser('member', true).id
+      );
       if (!member) {
         interaction.editReply({
-          content: "no. they just dont exist"
+          content: 'no. they just dont exist',
         });
         return;
       }
 
       try {
-        client.emit("guildMemberRemove", member);
+        client.emit('guildMemberRemove', member);
         interaction.editReply({
-          content: "Guild member remove event triggered!",
+          content: 'Guild member remove event triggered!',
         });
-      } catch(err) {
+      } catch (err) {
         interaction.editReply({
           content: `guildMemberRemove event failed to trigger: ${String(err)}`,
         });
       }
       break;
     }
-    case "message_perma": {
-      const channel = (interaction.options.getChannel("channel") ||
-        interaction.channel) as TextChannel | null | undefined;
+    case 'message_perma': {
+      const channel = (interaction.options.getChannel('channel') || interaction.channel) as
+        TextChannel | null | undefined;
       if (!channel || !channel.guild || !channel.isTextBased()) {
         return interaction.editReply({
-          content: "Invalid channel supplied",
+          content: 'Invalid channel supplied',
         });
       }
-      const message = await channel.messages.fetch(
-        interaction.options.getString("message", true),
-      );
+      const message = await channel.messages.fetch(interaction.options.getString('message', true));
       if (!message) {
         return interaction.editReply({
-          content: "Invalid message supplied",
+          content: 'Invalid message supplied',
         });
       }
 
-      client.emit("messageCreate", message);
+      client.emit('messageCreate', message);
       interaction.editReply({
-        content: "Message create event triggered!",
+        content: 'Message create event triggered!',
       });
       break;
     }
     default: {
       interaction.editReply({
-        content: "Respectfully, what the fuck?",
+        content: 'Respectfully, what the fuck?',
       });
       break;
     }

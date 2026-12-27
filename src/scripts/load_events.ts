@@ -1,6 +1,6 @@
-import { Client } from "discord.js";
-import { existsSync, type PathLike, readdirSync, statSync } from "node:fs";
-import path from "node:path";
+import { Client } from 'discord.js';
+import { existsSync, type PathLike, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
 
 function isFile(file: PathLike) {
   return existsSync(file) && statSync(file).isFile();
@@ -13,12 +13,12 @@ function toRelative(...paths: string[]) {
 }
 
 export default async (client: Client): Promise<void> => {
-  if (!isDir(toRelative("../events"))) {
-    console.warn("No events directory found");
+  if (!isDir(toRelative('../events'))) {
+    console.warn('No events directory found');
     return;
   }
 
-  const eventNames = readdirSync(toRelative("../events"));
+  const eventNames = readdirSync(toRelative('../events'));
   for (const eventName of eventNames) {
     if (!isDir(toRelative(`../events/${eventName}`))) {
       console.warn(`Not a directory: events/${eventName}`);
@@ -31,16 +31,12 @@ export default async (client: Client): Promise<void> => {
         continue;
       }
 
-      const func = (await import(toRelative(`../events/${eventName}/${file}`)))
-        .default;
+      const func = (await import(toRelative(`../events/${eventName}/${file}`))).default;
       try {
         client.on(eventName, (...args) => func(client, ...args));
         console.info(`Loaded events/${eventName}/${file}`);
       } catch (err: unknown) {
-        console.warn(
-          `Failed events/${eventName}/${file} ->`,
-          (err as Error).stack || err,
-        );
+        console.warn(`Failed events/${eventName}/${file} ->`, (err as Error).stack || err);
       }
     }
   }

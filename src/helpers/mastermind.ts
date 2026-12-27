@@ -1,14 +1,8 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
-import {
-  existsSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import path from "node:path";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 
-const cacheFile = path.join(import.meta.dirname, "../../mastermind.json");
+const cacheFile = path.join(import.meta.dirname, '../../mastermind.json');
 
 /**
  * Game configuration data
@@ -43,21 +37,21 @@ export interface CacheEntry {
  */
 export const COLOURS = {
   /** Red */
-  A: "Apricot",
+  A: 'Apricot',
   /** Orange */
-  T: "Tangerine",
+  T: 'Tangerine',
   /** Yellow */
-  Le: "Lemon",
+  Le: 'Lemon',
   /** Green */
-  Li: "Lime",
+  Li: 'Lime',
   /** Blue */
-  B: "Blueberry",
+  B: 'Blueberry',
   /** Purple */
-  G: "Grape",
+  G: 'Grape',
   /** Pink */
-  Ly: "Lychee",
+  Ly: 'Lychee',
   /** White */
-  C: "Coconut",
+  C: 'Coconut',
 } as const;
 
 /**
@@ -67,26 +61,17 @@ export const COLOURS = {
  * @returns {[number, number]} Array containing the number of blacks
  * and whites respectively
  */
-export function calculateScore(
-  guesses: string[],
-  trueCode: string[],
-): [number, number] {
+export function calculateScore(guesses: string[], trueCode: string[]): [number, number] {
   if (guesses.length !== trueCode.length) {
-    throw new SyntaxError("Guess and answer must be same length");
+    throw new SyntaxError('Guess and answer must be same length');
   }
-  if (
-    guesses.some((v) => typeof v !== "string") ||
-    trueCode.some((v) => typeof v !== "string")
-  ) {
-    throw new SyntaxError("Guess and answer must be arrays of strings");
+  if (guesses.some((v) => typeof v !== 'string') || trueCode.some((v) => typeof v !== 'string')) {
+    throw new SyntaxError('Guess and answer must be arrays of strings');
   }
 
   let blacks = 0;
   const whites: Record<string, number> = trueCode
-    .reduce(
-      (acc, letter) => (acc.includes(letter) ? acc : [...acc, letter]),
-      [] as string[],
-    )
+    .reduce((acc, letter) => (acc.includes(letter) ? acc : [...acc, letter]), [] as string[])
     .reduce(
       (acc, colour) => {
         if (!trueCode.includes(colour)) {
@@ -96,13 +81,13 @@ export function calculateScore(
         } else {
           acc[colour] = Math.min(
             trueCode.filter((v) => v === colour).length,
-            guesses.filter((v) => v === colour).length,
+            guesses.filter((v) => v === colour).length
           );
         }
 
         return acc;
       },
-      {} as Record<string, number>,
+      {} as Record<string, number>
     );
 
   guesses.forEach((guess, index) => {
@@ -118,9 +103,9 @@ export function calculateScore(
   });
 
   const allWhites = Object.values(whites).reduce((a, b) => a + b, 0);
-  if (process.env.NODE_ENV === "development") {
+  if (process.env.NODE_ENV === 'development') {
     console.info(
-      `Calculating score\nGuesses: ${guesses.join(", ")}\nTrue code: ${trueCode.join(", ")}\nResult: ${blacks} blacks, ${allWhites} whites`,
+      `Calculating score\nGuesses: ${guesses.join(', ')}\nTrue code: ${trueCode.join(', ')}\nResult: ${blacks} blacks, ${allWhites} whites`
     );
   }
 
@@ -148,7 +133,7 @@ export function calculateRound(board: string): number {
 export function renderGame(
   guesses: (keyof typeof COLOURS)[],
   config: GameData,
-  board?: string,
+  board?: string
 ): string {
   if (!board) {
     return `Apricot's Mastermind - Round 1/${config.r}\n`;
@@ -157,11 +142,8 @@ export function renderGame(
   const currentRound = calculateRound(board);
   const [blacks, whites] = calculateScore(guesses, config.a);
 
-  board = board.replace(
-    /Round \d+\/\d+/g,
-    `Round ${currentRound + 1}/${config.r}`,
-  );
-  board += `\nRound ${currentRound}: ${guesses.map((g) => COLOURS[g].slice(0, 4)).join(" ")}\n${blacks} blacks, ${whites} whites`;
+  board = board.replace(/Round \d+\/\d+/g, `Round ${currentRound + 1}/${config.r}`);
+  board += `\nRound ${currentRound}: ${guesses.map((g) => COLOURS[g].slice(0, 4)).join(' ')}\n${blacks} blacks, ${whites} whites`;
 
   return board;
 }
@@ -177,7 +159,7 @@ export function generateCode(length: number): (keyof typeof COLOURS)[] {
     () =>
       Object.keys(COLOURS)[
         Math.floor(Math.random() * Object.keys(COLOURS).length)
-      ] as keyof typeof COLOURS,
+      ] as keyof typeof COLOURS
   );
 }
 
@@ -188,18 +170,16 @@ export function generateCode(length: number): (keyof typeof COLOURS)[] {
  * @param {GameData} config Game configuration
  * @returns {ActionRowBuilder<ButtonBuilder>} Compiled row
  */
-export function createGuessRow(
-  config: GameData,
-): ActionRowBuilder<ButtonBuilder> {
+export function createGuessRow(config: GameData): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().setComponents(
     new ButtonBuilder()
-      .setLabel("Guess the code~")
+      .setLabel('Guess the code~')
       .setStyle(ButtonStyle.Primary)
       .setCustomId(`game_mm_guess_${encodeCustomId(config)}`),
     new ButtonBuilder()
-      .setLabel("Cancel game")
+      .setLabel('Cancel game')
       .setStyle(ButtonStyle.Danger)
-      .setCustomId("game_mm_cancel"),
+      .setCustomId('game_mm_cancel')
   );
 }
 
@@ -214,8 +194,8 @@ export function createGuessRow(
  */
 export function queryCooldown(
   userId: string,
-  action: "query" | "set",
-  value?: CacheEntry,
+  action: 'query' | 'set',
+  value?: CacheEntry
 ): CacheEntry | undefined {
   let cache: Record<string, CacheEntry>;
   try {
@@ -223,17 +203,15 @@ export function queryCooldown(
       cache = {};
     } else {
       if (statSync(cacheFile).isFile()) {
-        cache = JSON.parse(readFileSync(cacheFile, "utf-8"));
+        cache = JSON.parse(readFileSync(cacheFile, 'utf-8'));
       } else {
-        console.warn(
-          "Removing Mastermind cooldown cache because it's not a file!",
-        );
+        console.warn("Removing Mastermind cooldown cache because it's not a file!");
         rmSync(cacheFile);
         cache = {};
       }
     }
   } catch (e) {
-    console.error("Error reading Mastermind cooldown cache:", e);
+    console.error('Error reading Mastermind cooldown cache:', e);
     cache = {
       [userId]: {
         inGame: false,
@@ -242,10 +220,10 @@ export function queryCooldown(
     };
   }
 
-  if (action === "query") {
+  if (action === 'query') {
     const entry = cache[userId];
     if (entry && !entry.inGame && entry.cooldown < Date.now()) {
-      queryCooldown(userId, "set", undefined);
+      queryCooldown(userId, 'set', undefined);
       return undefined;
     } else {
       return entry;
@@ -261,7 +239,7 @@ export function queryCooldown(
   try {
     writeFileSync(cacheFile, JSON.stringify(cache, null, 2));
   } catch (e) {
-    console.error("Error writing Mastermind cooldown cache:", e);
+    console.error('Error writing Mastermind cooldown cache:', e);
   }
 
   return value;
@@ -273,7 +251,7 @@ export function queryCooldown(
  * @returns {GameData} Configuration
  */
 export function decodeCustomId(customId: string): GameData {
-  return JSON.parse(Buffer.from(customId, "base64").toString("utf-8"));
+  return JSON.parse(Buffer.from(customId, 'base64').toString('utf-8'));
 }
 /**
  * Encodes game configuration into a customId
@@ -281,7 +259,5 @@ export function decodeCustomId(customId: string): GameData {
  * @returns {string} Base64 encoded string without padding
  */
 export function encodeCustomId(data: GameData): string {
-  return Buffer.from(JSON.stringify(data))
-    .toString("base64")
-    .replaceAll("=", "");
+  return Buffer.from(JSON.stringify(data)).toString('base64').replaceAll('=', '');
 }

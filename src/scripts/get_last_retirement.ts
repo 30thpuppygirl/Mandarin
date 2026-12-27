@@ -1,5 +1,5 @@
-import { retirements } from "../models/retirements.js";
-import type { Mandarin } from "../types.js";
+import { retirements } from '../models/retirements.js';
+import type { Mandarin } from '../types.js';
 
 interface Props {
   client: Mandarin;

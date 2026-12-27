@@ -1,7 +1,7 @@
-import { EmbedBuilder, type Message, type ThreadChannel } from "discord.js";
-import get_characters from "../../scripts/get_characters.js";
-import process_threads from "../../scripts/process_threads.js";
-import type { Mandarin } from "../../types.js";
+import { EmbedBuilder, type Message, type ThreadChannel } from 'discord.js';
+import get_characters from '../../scripts/get_characters.js';
+import process_threads from '../../scripts/process_threads.js';
+import type { Mandarin } from '../../types.js';
 
 function checkContent(content: string): string[] {
   const failedValidations: string[] = [];
@@ -11,14 +11,12 @@ function checkContent(content: string): string[] {
   for (const term of requiredTerms) {
     if (!content.match(term)) {
       // console.log(term, content.match(term));
-      failedValidations.push(
-        "Missing " + term.source.toLowerCase().replace(/\?/g, ""),
-      );
+      failedValidations.push('Missing ' + term.source.toLowerCase().replace(/\?/g, ''));
     }
   }
   if (!content.match(/\b(?:Turn.?off|Limit)\b/i)) {
     // console.log("limit", content.match(/(?:Turn.?off|Limit)/i));
-    failedValidations.push("Missing limits");
+    failedValidations.push('Missing limits');
   }
 
   return failedValidations;
@@ -30,7 +28,7 @@ function checkContent(content: string): string[] {
  * @returns True if the URL is valid, false otherwise
  */
 function urlIsValid(url: string): boolean {
-  if (!url.startsWith("https")) {
+  if (!url.startsWith('https')) {
     return false; // Require HTTPS
   }
   if (/(discord\.(com|gg)|discordapp\.com)/.test(url)) {
@@ -81,28 +79,22 @@ export default async function (client: Mandarin, channel: ThreadChannel) {
     memberId: channel.ownerId,
   })
     .then((groups) =>
-      groups.map((group) =>
-        group.filter((field) => !field.value.includes(channel.id)),
-      ),
+      groups.map((group) => group.filter((field) => !field.value.includes(channel.id)))
     )
     .then((groups) =>
       groups.map((group, i, arr) =>
         autoEmbeds.push(
-          new EmbedBuilder()
-            .setFields(group)
-            .setFooter({ text: `Page ${i + 1}/${arr.length}` }),
-        ),
-      ),
+          new EmbedBuilder().setFields(group).setFooter({ text: `Page ${i + 1}/${arr.length}` })
+        )
+      )
     );
   await channel.send({
     embeds: [
       new EmbedBuilder()
-        .setTitle("Character List")
-        .setDescription(
-          `Assistants, this is a list of <@${channel.ownerId}>'s existing characters`,
-        )
+        .setTitle('Character List')
+        .setDescription(`Assistants, this is a list of <@${channel.ownerId}>'s existing characters`)
         .setFooter({
-          text: "* = Active character",
+          text: '* = Active character',
         }),
       ...autoEmbeds,
     ],
@@ -113,14 +105,9 @@ export default async function (client: Mandarin, channel: ThreadChannel) {
   // Check the URL to see if that would resolve the issues
   const allUrls =
     /(?:http[s]?:\/\/.)?(?:www\.)?[-a-zA-Z0-9@%._+~#=]{2,256}\.[a-z]{2,6}\b(?:[-a-zA-Z0-9@:%_+.~#?&//=]*)/.exec(
-      message.cleanContent,
+      message.cleanContent
     );
-  if (
-    failedValidations.length > 0 &&
-    allUrls &&
-    allUrls[0] &&
-    urlIsValid(allUrls[0])
-  ) {
+  if (failedValidations.length > 0 && allUrls && allUrls[0] && urlIsValid(allUrls[0])) {
     const controller = new AbortController();
     const abortTimeout = setTimeout(() => controller.abort(), 5000);
     failedValidations = await fetch(allUrls[0], {
@@ -129,7 +116,7 @@ export default async function (client: Mandarin, channel: ThreadChannel) {
       .then((r) => {
         clearTimeout(abortTimeout);
 
-        if (!r.ok) return "";
+        if (!r.ok) return '';
         else return r.text();
       })
       .then((text) => {
@@ -138,21 +125,21 @@ export default async function (client: Mandarin, channel: ThreadChannel) {
         return results.length > 0 ? failedValidations : [];
       })
       .catch((err) => {
-        console.error("Failed to run URL content checks on", message.url, err);
+        console.error('Failed to run URL content checks on', message.url, err);
         return failedValidations;
       });
   }
 
   // Image check
   if (message.attachments.size === 0 && message.embeds.length === 0) {
-    failedValidations.push("No image attached");
+    failedValidations.push('No image attached');
   }
 
   // Characters
   const existing = [];
   for (const embed of autoEmbeds) {
     for (const field of embed.data.fields ?? []) {
-      if (!field.name.includes("*")) {
+      if (!field.name.includes('*')) {
         continue;
       }
 
@@ -161,7 +148,7 @@ export default async function (client: Mandarin, channel: ThreadChannel) {
   }
   if (existing.length >= 3) {
     failedValidations.push(
-      "Too many active characters (Retire or perma unused ones, do **NOT** delete them)",
+      'Too many active characters (Retire or perma unused ones, do **NOT** delete them)'
     );
   }
 
@@ -169,14 +156,12 @@ export default async function (client: Mandarin, channel: ThreadChannel) {
     `<:yellow:1463381940978716693> | ${msg}\n-# I am a bot and this was performed automatically. Contact Tangerine if this doesn't look right!`;
   if (failedValidations.length === 0) {
     channel.send({
-      content: makeMsg(
-        "I didn't see any obvious issues, so you should be approved shortly!",
-      ),
+      content: makeMsg("I didn't see any obvious issues, so you should be approved shortly!"),
     });
   } else {
     channel.send({
       content: makeMsg(
-        `Your character might be declined by the assistants. The following checks failed:\n- ${failedValidations.join("\n- ")}`,
+        `Your character might be declined by the assistants. The following checks failed:\n- ${failedValidations.join('\n- ')}`
       ),
     });
   }

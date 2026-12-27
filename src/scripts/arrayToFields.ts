@@ -1,9 +1,6 @@
-import { EmbedField } from "discord.js";
+import { EmbedField } from 'discord.js';
 
-export default function <T>(
-  array: T[],
-  converter: (value: T) => EmbedField,
-): EmbedField[][] {
+export default function <T>(array: T[], converter: (value: T) => EmbedField): EmbedField[][] {
   return array.reduce(
     (acc, value) => {
       const field = converter(value);
@@ -16,6 +13,6 @@ export default function <T>(
 
       return acc;
     },
-    [[]] as EmbedField[][],
+    [[]] as EmbedField[][]
   );
 }

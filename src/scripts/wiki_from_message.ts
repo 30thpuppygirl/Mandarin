@@ -8,13 +8,13 @@ import {
   MessageCreateOptions,
   MessageFlags,
   SeparatorSpacingSize,
-} from "discord.js";
-import jsdom from "jsdom";
-import showdown from "showdown";
-import wikijs_hash from "./wikijs_hash.js";
-import { parseColor } from "./color.js";
+} from 'discord.js';
+import jsdom from 'jsdom';
+import showdown from 'showdown';
+import wikijs_hash from './wikijs_hash.js';
+import { parseColor } from './color.js';
 
-type WikiReply = Pick<MessageCreateOptions, "components" | "files"> & {
+type WikiReply = Pick<MessageCreateOptions, 'components' | 'files'> & {
   flags: MessageFlags.IsComponentsV2[];
 };
 
@@ -34,40 +34,40 @@ function request(path: string, options?: RequestInit) {
  */
 async function getImageFromPath(path: string, site: { id: string }) {
   const url = new URL(path, process.env.WIKI_URL);
-  const fileName = url.pathname.split("/").pop();
+  const fileName = url.pathname.split('/').pop();
   if (!fileName) {
-    console.error("Invalid file name from URL", url);
+    console.error('Invalid file name from URL', url);
     return null;
   }
 
   const query = new URLSearchParams();
   // Use the path based on the URL
   // /_files/PATH/filename.ext => PATH
-  query.set("parentPath", "/" + url.pathname.split("/").slice(2, -1).join("/"));
+  query.set('parentPath', '/' + url.pathname.split('/').slice(2, -1).join('/'));
   // Only return images (assets)
-  query.set("types", "asset");
+  query.set('types', 'asset');
   // Exclude additional assets
-  query.set("includeAncestors", "false");
-  query.set("includeRootFolders", "false");
+  query.set('includeAncestors', 'false');
+  query.set('includeRootFolders', 'false');
 
   // Fetch the tree
   const tree = await request(
-    `${process.env.WIKI_URL}/_api/sites/${site.id}/tree?${query.toString()}`,
+    `${process.env.WIKI_URL}/_api/sites/${site.id}/tree?${query.toString()}`
   )
     .then((r) => r.json())
     .catch(() => null);
   if (!tree || !Array.isArray(tree) || tree.length === 0) {
     console.error(
-      "Invalid response from tree API",
-      url.pathname.split("/").slice(0, -1).join("/"),
-      tree,
+      'Invalid response from tree API',
+      url.pathname.split('/').slice(0, -1).join('/'),
+      tree
     );
     return null;
   }
 
-  const file = tree.find((f) => f.type === "asset" && f.fileName === fileName);
+  const file = tree.find((f) => f.type === 'asset' && f.fileName === fileName);
   if (!file) {
-    console.error("File not found in tree");
+    console.error('File not found in tree');
     return null;
   }
 
@@ -95,7 +95,7 @@ async function getImageFromPath(path: string, site: { id: string }) {
  */
 export default async function (message: Message): Promise<WikiReply | void> {
   if (!process.env.WIKI_URL || !process.env.WIKI_KEY) {
-    console.error("No WIKI_URL or WIKI_KEY set in environment");
+    console.error('No WIKI_URL or WIKI_KEY set in environment');
     return;
   }
 
@@ -111,36 +111,31 @@ export default async function (message: Message): Promise<WikiReply | void> {
   const url = new URL(rawUrl);
 
   // Get all sites
-  const sites = await request(url.protocol + "//" + url.host + "/_api/sites")
+  const sites = await request(url.protocol + '//' + url.host + '/_api/sites')
     .then(
       (r) =>
-        r.json() as Promise<
-          { id: string; hostname: string; theme: { colorPrimary: string } }[]
-        >,
+        r.json() as Promise<{ id: string; hostname: string; theme: { colorPrimary: string } }[]>
     )
-    .catch((err) => console.error("Failed to fetch wiki sites", url.host, err));
+    .catch((err) => console.error('Failed to fetch wiki sites', url.host, err));
   if (!sites || !Array.isArray(sites) || sites.length === 0) {
-    console.error("Invalid response from sites API", url, sites);
+    console.error('Invalid response from sites API', url, sites);
     return;
   }
 
   // Find the one that matches us
   const site = sites.find((s) => s.hostname === url.host);
   if (!site) {
-    console.error("No sites were found for the wiki host", url);
+    console.error('No sites were found for the wiki host', url);
     return;
   }
 
   // Hash path for use in API. The leading locale is dropped
   // since it's excluded in the hash calculation
-  const pageHash = wikijs_hash(url.pathname.replace(/^\/\w+\//, ""));
+  const pageHash = wikijs_hash(url.pathname.replace(/^\/\w+\//, ''));
 
   // Get page content
   const page = await request(
-    url.protocol +
-      "//" +
-      url.host +
-      `/_api/sites/${site.id}/pages/${pageHash}?withContent=true`,
+    url.protocol + '//' + url.host + `/_api/sites/${site.id}/pages/${pageHash}?withContent=true`
   )
     .then(
       (r) =>
@@ -151,24 +146,22 @@ export default async function (message: Message): Promise<WikiReply | void> {
           render: string;
           updatedAt: string;
           iconColor: string;
-        }>,
+        }>
     )
-    .catch((err) => console.error("Failed to fetch wiki page", url, err));
+    .catch((err) => console.error('Failed to fetch wiki page', url, err));
   if (!page) {
-    console.error("Invalid response from page API", url, page);
+    console.error('Invalid response from page API', url, page);
     return;
   }
 
   // For sanity's sake, check that the page is the right one
-  if (page.path !== url.pathname.replace(/^\/\w+\//, "")) {
-    console.error("Page path mismatch", pageHash, url, page);
+  if (page.path !== url.pathname.replace(/^\/\w+\//, '')) {
+    console.error('Page path mismatch', pageHash, url, page);
     return;
   }
 
   // If we have images, show them via JSDOM queries
-  const images = new jsdom.JSDOM(page.render).window.document.querySelectorAll(
-    "img",
-  );
+  const images = new jsdom.JSDOM(page.render).window.document.querySelectorAll('img');
   const files = [] as AttachmentBuilder[];
   // Prepare the images for inclusion in the reply (We read
   // them later for inclusion in the container)
@@ -178,20 +171,18 @@ export default async function (message: Message): Promise<WikiReply | void> {
     // Fetch the content
     const image = await getImageFromPath(imageData.src, site);
     if (!image) {
-      console.error("Failed to fetch image from path", imageData.src, url);
+      console.error('Failed to fetch image from path', imageData.src, url);
       continue;
     }
 
     // Fetch the actual file content
     const fileContent = await request(
-      `${process.env.WIKI_URL}/_api/sites/${site.id}/assets/${image.id}/content`,
+      `${process.env.WIKI_URL}/_api/sites/${site.id}/assets/${image.id}/content`
     )
       .then((r) => r.arrayBuffer())
-      .catch((err) =>
-        console.error("Failed to fetch image content", imageData.src, url, err),
-      );
+      .catch((err) => console.error('Failed to fetch image content', imageData.src, url, err));
     if (!fileContent) {
-      console.error("Failed to fetch image content", imageData.src, url);
+      console.error('Failed to fetch image content', imageData.src, url);
       continue;
     }
 
@@ -200,64 +191,49 @@ export default async function (message: Message): Promise<WikiReply | void> {
         name: `${image.id}.${image.fileExt}`,
         // Don't use alt text if it looks like a file name
         description: imageData.alt.match(/\.\w+$/) ? undefined : imageData.alt,
-      }),
+      })
     );
   }
 
   // Convert the content to markdown
   const content = new showdown.Converter().makeMarkdown(
     page.render,
-    new jsdom.JSDOM().window.document,
+    new jsdom.JSDOM().window.document
   );
   const output = content
     // Remove extraneous newlines
-    .replaceAll(/\n{2,}/g, "\n")
+    .replaceAll(/\n{2,}/g, '\n')
     // Remove dangling HTML tags
-    .replaceAll(/<(\w+)[^>]+>(.+?)<[^>]+>/g, "$1:$2")
+    .replaceAll(/<(\w+)[^>]+>(.+?)<[^>]+>/g, '$1:$2')
     // Remove admonitions
-    .replaceAll(
-      /> (Note|Tip|Important|Warning|Caution)\n(> ([^\n]+)?\n?)+/g,
-      "",
-    )
+    .replaceAll(/> (Note|Tip|Important|Warning|Caution)\n(> ([^\n]+)?\n?)+/g, '')
     // Remove spoiler tags
-    .replaceAll("SPOILER ", "")
+    .replaceAll('SPOILER ', '')
     // Replace images
-    .replaceAll(
-      /!\[([^\]]*)\]\(<([^)]+)>\)/g,
-      `[$1](${url.protocol}//${url.host}$2)`,
-    )
+    .replaceAll(/!\[([^\]]*)\]\(<([^)]+)>\)/g, `[$1](${url.protocol}//${url.host}$2)`)
     // Remove extraneous newlines
-    .replaceAll(/\n{2,}/g, "\n");
+    .replaceAll(/\n{2,}/g, '\n');
 
   // Prepare the wiki content container
-  const color = parseColor(
-    page.iconColor || site.theme.colorPrimary || "#000000",
-  );
+  const color = parseColor(page.iconColor || site.theme.colorPrimary || '#000000');
   const container = new ContainerBuilder()
     .addTextDisplayComponents((text) =>
       // Wiki content, trimmed if needed
-      text.setContent(
-        output.length > 512 ? output.slice(0, 512) + "..." : output,
-      ),
+      text.setContent(output.length > 512 ? output.slice(0, 512) + '...' : output)
     )
     .addSeparatorComponents((sep) =>
       // Divider for visual flair
-      sep.setDivider(true).setSpacing(SeparatorSpacingSize.Large),
+      sep.setDivider(true).setSpacing(SeparatorSpacingSize.Large)
     )
     .addActionRowComponents((row) =>
       // Link to the actual page
       row.addComponents(
-        new ButtonBuilder()
-          .setLabel("Read more")
-          .setStyle(ButtonStyle.Link)
-          .setURL(url.toString()),
-      ),
+        new ButtonBuilder().setLabel('Read more').setStyle(ButtonStyle.Link).setURL(url.toString())
+      )
     )
     .addTextDisplayComponents((text) =>
       // Last updated timestamp
-      text.setContent(
-        `Updated: <t:${Math.floor(new Date(page.updatedAt).getTime() / 1000)}:F>`,
-      ),
+      text.setContent(`Updated: <t:${Math.floor(new Date(page.updatedAt).getTime() / 1000)}:F>`)
     )
     .setAccentColor(color ? [color.r, color.g, color.b] : undefined);
 
@@ -269,10 +245,10 @@ export default async function (message: Message): Promise<WikiReply | void> {
       new MediaGalleryBuilder().addItems(
         files.map((file) => ({
           media: { url: `attachment://${file.name}` },
-          description: file.description?.replace("SPOILER ", "") || undefined,
-          spoiler: file.description?.startsWith("SPOILER ") || undefined,
-        })),
-      ),
+          description: file.description?.replace('SPOILER ', '') || undefined,
+          spoiler: file.description?.startsWith('SPOILER ') || undefined,
+        }))
+      )
     );
   }
 

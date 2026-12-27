@@ -1,5 +1,5 @@
-import * as Sequelize from "sequelize";
-import { DataTypes, Model, Optional } from "sequelize";
+import * as Sequelize from 'sequelize';
+import { DataTypes, Model, Optional } from 'sequelize';
 
 export interface charactersAttributes {
   threadId: string;
@@ -8,7 +8,7 @@ export interface charactersAttributes {
   guildId: string;
 }
 
-export type charactersPk = "threadId";
+export type charactersPk = 'threadId';
 export type charactersId = characters[charactersPk];
 export type charactersOptionalAttributes = never;
 export type charactersCreationAttributes = Optional<
@@ -50,17 +50,17 @@ export class characters
       },
       {
         sequelize,
-        tableName: "characters",
+        tableName: 'characters',
         timestamps: true,
         indexes: [
           {
-            name: "PRIMARY",
+            name: 'PRIMARY',
             unique: true,
-            using: "BTREE",
-            fields: [{ name: "threadId" }],
+            using: 'BTREE',
+            fields: [{ name: 'threadId' }],
           },
         ],
-      },
+      }
     );
   }
 }

@@ -1,13 +1,9 @@
-import { ChannelType, type ThreadChannel } from "discord.js";
-import { type Mandarin } from "../types.js";
-import process_threads from "./process_threads.js";
+import { ChannelType, type ThreadChannel } from 'discord.js';
+import { type Mandarin } from '../types.js';
+import process_threads from './process_threads.js';
 
 interface Props {
-  progress?: (
-    threadsProcessed: number,
-    threadsLeft: number,
-    usersProcessed: number,
-  ) => unknown;
+  progress?: (threadsProcessed: number, threadsLeft: number, usersProcessed: number) => unknown;
   client: Mandarin;
   channelId: string;
   userId?: string;
@@ -22,9 +18,7 @@ export default async function (props: Props): Promise<void> {
 
   console.info(`Requesting ${props.channelId}'s threads from Discord`);
 
-  const allThreads = [
-    ...(await forum.threads.fetchActive()).threads.values(),
-  ] as ThreadChannel[];
+  const allThreads = [...(await forum.threads.fetchActive()).threads.values()] as ThreadChannel[];
   await process_threads({
     client: props.client,
     threads: allThreads,
@@ -32,15 +26,13 @@ export default async function (props: Props): Promise<void> {
     userId: props.userId,
   });
 
-  console.info(
-    `All active threads from ${props.channelId} have arrived. Sending to processing`,
-  );
+  console.info(`All active threads from ${props.channelId} have arrived. Sending to processing`);
 
   let hasMore = true,
     before = undefined;
   while (hasMore) {
     const result = await forum.threads.fetchArchived({ limit: 50, before });
-    console.info("Fetching archive threads from Discord before", before);
+    console.info('Fetching archive threads from Discord before', before);
 
     await process_threads({
       client: props.client,

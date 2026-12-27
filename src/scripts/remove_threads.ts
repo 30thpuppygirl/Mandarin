@@ -1,4 +1,4 @@
-import type { Mandarin } from "../types.js";
+import type { Mandarin } from '../types.js';
 
 interface Props {
   client: Mandarin;
@@ -8,9 +8,7 @@ interface Props {
 export default async function (props: Props): Promise<void> {
   const thread = await props.client.models.characters
     .findByPk(props.threadId)
-    .catch((err) =>
-      console.error("Failed to get thread for removal", props.threadId, err),
-    );
+    .catch((err) => console.error('Failed to get thread for removal', props.threadId, err));
 
   if (!thread) {
     return;

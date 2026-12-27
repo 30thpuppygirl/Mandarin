@@ -1,5 +1,5 @@
-import * as Sequelize from "sequelize";
-import { DataTypes, Model, Optional } from "sequelize";
+import * as Sequelize from 'sequelize';
+import { DataTypes, Model, Optional } from 'sequelize';
 
 export interface retirementsAttributes {
   userId: string;
@@ -7,9 +7,9 @@ export interface retirementsAttributes {
   lastRetirement: Date;
 }
 
-export type retirementsPk = "userId";
+export type retirementsPk = 'userId';
 export type retirementsId = retirements[retirementsPk];
-export type retirementsOptionalAttributes = "lastRetirement";
+export type retirementsOptionalAttributes = 'lastRetirement';
 export type retirementsCreationAttributes = Optional<
   retirementsAttributes,
   retirementsOptionalAttributes
@@ -40,22 +40,22 @@ export class retirements
         lastRetirement: {
           type: DataTypes.DATE,
           allowNull: false,
-          defaultValue: Sequelize.Sequelize.literal("CURRENT_TIMESTAMP"),
+          defaultValue: Sequelize.Sequelize.literal('CURRENT_TIMESTAMP'),
         },
       },
       {
         sequelize,
-        tableName: "retirements",
+        tableName: 'retirements',
         timestamps: true,
         indexes: [
           {
-            name: "PRIMARY",
+            name: 'PRIMARY',
             unique: true,
-            using: "BTREE",
-            fields: [{ name: "userId" }],
+            using: 'BTREE',
+            fields: [{ name: 'userId' }],
           },
         ],
-      },
+      }
     );
   }
 }

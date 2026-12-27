@@ -1,16 +1,12 @@
-import type { ThreadChannel } from "discord.js";
-import type { charactersCreationAttributes } from "../models/characters.js";
-import type { Mandarin } from "../types.js";
+import type { ThreadChannel } from 'discord.js';
+import type { charactersCreationAttributes } from '../models/characters.js';
+import type { Mandarin } from '../types.js';
 
 interface Props {
   client: Mandarin;
   threads: ThreadChannel[];
   userId?: string;
-  progress?: (
-    threadsProcessed: number,
-    threadsLeft: number,
-    usersProcessed: number,
-  ) => unknown;
+  progress?: (threadsProcessed: number, threadsLeft: number, usersProcessed: number) => unknown;
 }
 
 export default async function (props: Props): Promise<void> {

@@ -1,7 +1,7 @@
-import type { Channel, ForumChannel, PublicThreadChannel } from "discord.js";
+import type { Channel, ForumChannel, PublicThreadChannel } from 'discord.js';
 
 export default function (
-  channel: Channel,
+  channel: Channel
 ): channel is PublicThreadChannel & { parent: ForumChannel } {
   return (
     channel !== null &&

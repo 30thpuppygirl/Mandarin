@@ -1,26 +1,22 @@
-import { ChannelType } from "discord.js";
-import { CommandRunArgs } from "../../types.js";
+import { ChannelType } from 'discord.js';
+import { CommandRunArgs } from '../../types.js';
 
 export default async ({ client, interaction }: CommandRunArgs) => {
   if (!interaction.guild) {
     return interaction.editReply({
-      content: "This command can only be used in a server",
+      content: 'This command can only be used in a server',
     });
   } else if (!interaction.inCachedGuild()) {
     await interaction.guild.fetch();
     return interaction.editReply({
-      content: "Server data was not cached, please try again",
+      content: 'Server data was not cached, please try again',
     });
   }
 
-  const channel =
-    interaction.options.getChannel("channel") || interaction.channel;
-  if (
-    !channel ||
-    (!channel.isThread() && channel.type !== ChannelType.GuildText)
-  ) {
+  const channel = interaction.options.getChannel('channel') || interaction.channel;
+  if (!channel || (!channel.isThread() && channel.type !== ChannelType.GuildText)) {
     return interaction.editReply({
-      content: "Improper channel type. Use the autofill, if needed",
+      content: 'Improper channel type. Use the autofill, if needed',
     });
   }
 
@@ -31,23 +27,21 @@ export default async ({ client, interaction }: CommandRunArgs) => {
     defaults: {
       channelId: channel.id,
       data: {
-        content: "",
-        lastMessage: "",
+        content: '',
+        lastMessage: '',
       },
     },
   });
 
-  const content = interaction.options.getString("content");
+  const content = interaction.options.getString('content');
   if (!content) {
     return interaction.editReply({
-      content: built
-        ? "No sticky message"
-        : `Current:\n>>> ${existing.data.content}`,
+      content: built ? 'No sticky message' : `Current:\n>>> ${existing.data.content}`,
     });
-  } else if (content === "delete") {
+  } else if (content === 'delete') {
     if (built) {
       return interaction.editReply({
-        content: "No sticky message exists for this channel",
+        content: 'No sticky message exists for this channel',
       });
     }
 
@@ -55,13 +49,13 @@ export default async ({ client, interaction }: CommandRunArgs) => {
       .destroy()
       .then(() =>
         interaction.editReply({
-          content: "Removed the sticky message",
-        }),
+          content: 'Removed the sticky message',
+        })
       )
       .catch((err) => {
-        console.error("Failed to remove sticky message", channel.id, err);
+        console.error('Failed to remove sticky message', channel.id, err);
         return interaction.editReply({
-          content: "Something went wrong, try again later (1)",
+          content: 'Something went wrong, try again later (1)',
         });
       });
   }
@@ -69,12 +63,11 @@ export default async ({ client, interaction }: CommandRunArgs) => {
   try {
     // Update the entry
     existing.data.content = content;
-    existing.changed("data", true);
+    existing.changed('data', true);
     await existing.save();
 
     const ourMessage =
-      existing.data.lastMessage !== "" &&
-      (await channel.messages.fetch(existing.data.lastMessage));
+      existing.data.lastMessage !== '' && (await channel.messages.fetch(existing.data.lastMessage));
 
     if (ourMessage) {
       // Edit the existing message
@@ -84,18 +77,18 @@ export default async ({ client, interaction }: CommandRunArgs) => {
       await channel.send(content).then((m) => {
         // Update the DB
         existing.data.lastMessage = m.id;
-        existing.changed("data", true);
+        existing.changed('data', true);
         return existing.save();
       });
     }
 
     interaction.editReply({
-      content: "Done! Updated the sticky message",
+      content: 'Done! Updated the sticky message',
     });
   } catch (err) {
-    console.error("Failed to run sticky message command", channel.id, err);
+    console.error('Failed to run sticky message command', channel.id, err);
     return interaction.editReply({
-      content: "Something went wrong, try again later (2)",
+      content: 'Something went wrong, try again later (2)',
     });
   }
 };

@@ -1,5 +1,5 @@
-import { characters } from "../models/characters.js";
-import type { Mandarin } from "../types.js";
+import { characters } from '../models/characters.js';
+import type { Mandarin } from '../types.js';
 
 interface Props<hasUserId extends boolean> {
   client: Mandarin;
@@ -8,7 +8,7 @@ interface Props<hasUserId extends boolean> {
 }
 
 export default async function <hasUserId extends boolean>(
-  props: Props<hasUserId>,
+  props: Props<hasUserId>
 ): Promise<characters[]> {
   return props.client.models.characters.findAll({
     where: {

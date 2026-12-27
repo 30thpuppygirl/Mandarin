@@ -1,9 +1,9 @@
-import { CommandRunArgs } from "../../types.js";
+import { CommandRunArgs } from '../../types.js';
 
 export default async (args: CommandRunArgs) => {
   try {
     await args.interaction.deferReply({
-      flags: ["Ephemeral"],
+      flags: ['Ephemeral'],
     });
   } catch {
     return;
@@ -17,7 +17,7 @@ export default async (args: CommandRunArgs) => {
     import(path).then((module) => module.default(args));
   } catch (e) {
     args.interaction.editReply({
-      content: "Something went wrong, developer informed!",
+      content: 'Something went wrong, developer informed!',
       embeds: [],
       components: [],
     });

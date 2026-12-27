@@ -1,42 +1,41 @@
-import { ChannelType, GuildForumTag } from "discord.js";
-import get_characters from "../../scripts/get_characters.js";
-import { CommandRunArgs } from "../../types.js";
-import uniqueArray from "../../helpers/uniqueArray.js";
+import { ChannelType, GuildForumTag } from 'discord.js';
+import get_characters from '../../scripts/get_characters.js';
+import { CommandRunArgs } from '../../types.js';
+import uniqueArray from '../../helpers/uniqueArray.js';
 
 export default async ({ client, interaction }: CommandRunArgs) => {
   if (!interaction.guild) {
     return interaction.editReply({
-      content: "This command can only be used in a server",
+      content: 'This command can only be used in a server',
     });
   } else if (!interaction.inCachedGuild()) {
     await interaction.guild.fetch();
     return interaction.editReply({
-      content: "Server data was not cached, please try again",
+      content: 'Server data was not cached, please try again',
     });
   }
 
-  const character =
-    interaction.options.getChannel("character") || interaction.channel;
+  const character = interaction.options.getChannel('character') || interaction.channel;
   if (!character || !character.isThread()) {
     return interaction.editReply({
-      content: "Character must be a thread channel",
+      content: 'Character must be a thread channel',
     });
   }
 
   if (!character.parent || character.parent.type !== ChannelType.GuildForum) {
     return interaction.editReply({
-      content: "Thread must belong to a forum channel",
+      content: 'Thread must belong to a forum channel',
     });
   }
   if (!character.manageable) {
     return interaction.editReply({
-      content: "I cannot manage that character",
+      content: 'I cannot manage that character',
     });
   }
 
-  if (!interaction.member.permissionsIn(character).has("ManageThreads")) {
+  if (!interaction.member.permissionsIn(character).has('ManageThreads')) {
     return interaction.editReply({
-      content: "Only assistants may manage character approvals",
+      content: 'Only assistants may manage character approvals',
     });
   }
 
@@ -65,18 +64,16 @@ export default async ({ client, interaction }: CommandRunArgs) => {
   const tags = [
     ticket?.id,
     approved?.id,
-    ...character.appliedTags.filter(
-      (t) => ![approved?.id, ticket?.id, rejected?.id].includes(t),
-    ),
+    ...character.appliedTags.filter((t) => ![approved?.id, ticket?.id, rejected?.id].includes(t)),
   ].filter((t) => t !== undefined);
 
   await character.setAppliedTags(
     uniqueArray(tags),
-    `Approved by ${interaction.user.username} (${interaction.user.id})`,
+    `Approved by ${interaction.user.username} (${interaction.user.id})`
   );
   if (!character.sendable) {
     return interaction.editReply({
-      content: "Approved successfully",
+      content: 'Approved successfully',
     });
   }
 
@@ -85,28 +82,26 @@ export default async ({ client, interaction }: CommandRunArgs) => {
     memberId: character.ownerId,
   })
     .then((groups) => groups.flat())
-    .then(
-      (characters) => characters.filter((c) => c.name.includes("*")).length,
-    );
+    .then((characters) => characters.filter((c) => c.name.includes('*')).length);
 
   const lines = [
-    `<:green:1463381713534324840> | *${ticket ? "Ticket" : "Approval"} issued by ${interaction.user.toString()}*`,
+    `<:green:1463381713534324840> | *${ticket ? 'Ticket' : 'Approval'} issued by ${interaction.user.toString()}*`,
   ];
   if (!ticket) {
     lines.push(
-      "-# This does not change the perma'd status, it merely notes this character followed our rules",
+      "-# This does not change the perma'd status, it merely notes this character followed our rules"
     );
   }
   if (activeCharacters >= 3) {
     lines.push(
-      "<a:flashing_doubleyellow:1463381818433867938> | *You are at the character limit. Please beware when making new characters.*",
+      '<a:flashing_doubleyellow:1463381818433867938> | *You are at the character limit. Please beware when making new characters.*'
     );
   }
 
   character.send({
-    content: lines.join("\n"),
+    content: lines.join('\n'),
   });
   return interaction.editReply({
-    content: "Approved successfully",
+    content: 'Approved successfully',
   });
 };

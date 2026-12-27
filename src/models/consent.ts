@@ -1,18 +1,15 @@
-import * as Sequelize from "sequelize";
-import { DataTypes, Model, Optional } from "sequelize";
+import * as Sequelize from 'sequelize';
+import { DataTypes, Model, Optional } from 'sequelize';
 
 export interface consentAttributes {
   userId: string;
   permissions: string;
 }
 
-export type consentPk = "userId";
+export type consentPk = 'userId';
 export type consentId = consent[consentPk];
 export type consentOptionalAttributes = never;
-export type consentCreationAttributes = Optional<
-  consentAttributes,
-  consentOptionalAttributes
->;
+export type consentCreationAttributes = Optional<consentAttributes, consentOptionalAttributes>;
 
 export class consent
   extends Model<consentAttributes, consentCreationAttributes>
@@ -38,17 +35,17 @@ export class consent
       },
       {
         sequelize,
-        tableName: "consent",
+        tableName: 'consent',
         timestamps: true,
         indexes: [
           {
-            name: "PRIMARY",
+            name: 'PRIMARY',
             unique: true,
-            using: "BTREE",
-            fields: [{ name: "userId" }],
+            using: 'BTREE',
+            fields: [{ name: 'userId' }],
           },
         ],
-      },
+      }
     );
   }
 }

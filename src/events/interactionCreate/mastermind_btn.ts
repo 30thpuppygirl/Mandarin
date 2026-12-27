@@ -5,8 +5,8 @@ import {
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
-} from "discord.js";
-import { queryCooldown } from "../../helpers/mastermind.js";
+} from 'discord.js';
+import { queryCooldown } from '../../helpers/mastermind.js';
 
 // const colourLabels = [
 //   new LabelBuilder()
@@ -17,28 +17,23 @@ import { queryCooldown } from "../../helpers/mastermind.js";
 //     .setDescription(Object.values(COLOURS).join(", ")),
 // ];
 
-export default async (
-  _client: Client,
-  interaction: Interaction,
-): Promise<void> => {
+export default async (_client: Client, interaction: Interaction): Promise<void> => {
   if (!interaction.isButton()) return;
   if (
-    !interaction.customId.startsWith("game_mm_guess_") &&
-    interaction.customId !== "game_mm_cancel"
+    !interaction.customId.startsWith('game_mm_guess_') &&
+    interaction.customId !== 'game_mm_cancel'
   )
     return;
-  if (
-    interaction.message.interactionMetadata?.user.id !== interaction.user.id
-  ) {
+  if (interaction.message.interactionMetadata?.user.id !== interaction.user.id) {
     await interaction.reply({
       content: "You cannot guess for someone else's game!",
-      flags: ["Ephemeral"],
+      flags: ['Ephemeral'],
     });
   }
 
-  if (interaction.customId === "game_mm_cancel") {
-    const existingCooldown = queryCooldown(interaction.user.id, "query");
-    queryCooldown(interaction.user.id, "set", {
+  if (interaction.customId === 'game_mm_cancel') {
+    const existingCooldown = queryCooldown(interaction.user.id, 'query');
+    queryCooldown(interaction.user.id, 'set', {
       inGame: false,
       cooldown: existingCooldown?.cooldown ?? Date.now() + 3_600_000,
     });
@@ -49,28 +44,26 @@ export default async (
         components: [],
       }),
       interaction.followUp({
-        content: "<@!638180379215396875>, game cancelled",
+        content: '<@!638180379215396875>, game cancelled',
       }),
     ]);
     return;
   }
 
   const modal = new ModalBuilder()
-    .setTitle("Mastermind Guess")
-    .setCustomId(
-      "game_mm_form_" + interaction.customId.replace("game_mm_guess_", ""),
-    )
+    .setTitle('Mastermind Guess')
+    .setCustomId('game_mm_form_' + interaction.customId.replace('game_mm_guess_', ''))
     .setLabelComponents(
       new LabelBuilder()
-        .setLabel("Enter your guess")
-        .setDescription("Separate each colour with a space")
+        .setLabel('Enter your guess')
+        .setDescription('Separate each colour with a space')
         .setTextInputComponent(
           new TextInputBuilder()
-            .setCustomId("guess")
+            .setCustomId('guess')
             .setRequired(true)
-            .setPlaceholder("e.g. T Le Ly")
-            .setStyle(TextInputStyle.Short),
-        ),
+            .setPlaceholder('e.g. T Le Ly')
+            .setStyle(TextInputStyle.Short)
+        )
       // ...colourLabels,
     );
 

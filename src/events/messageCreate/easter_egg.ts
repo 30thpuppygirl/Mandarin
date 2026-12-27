@@ -1,4 +1,4 @@
-import type { Client, Message } from "discord.js";
+import type { Client, Message } from 'discord.js';
 
 export default async function (client: Client, message: Message) {
   if (!message.channel.isSendable()) {
@@ -14,7 +14,7 @@ export default async function (client: Client, message: Message) {
   // Are we mentioned directly or said by name?
   if (
     !message.mentions.has(client.user!.id) &&
-    !message.content.toLowerCase().includes("mandarin")
+    !message.content.toLowerCase().includes('mandarin')
   ) {
     return;
   }
@@ -26,12 +26,10 @@ export default async function (client: Client, message: Message) {
     return;
   }
 
-  const isAssistant = message.member
-    ?.permissionsIn(message.channel)
-    .has("ManageThreads");
+  const isAssistant = message.member?.permissionsIn(message.channel).has('ManageThreads');
 
   const text =
-    message.author.id === "638180379215396875"
+    message.author.id === '638180379215396875'
       ? `*Baps the fox,* "You're my owner!"`
       : isAssistant
         ? `*She shakes her head and her ears twitch,* "You're an assistant.. but what you want me to do is not in my list of duties."`

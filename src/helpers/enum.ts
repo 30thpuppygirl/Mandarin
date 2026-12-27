@@ -4,10 +4,7 @@
  * @param {string} key Key to search for
  * @returns {string | undefined} Value of the enum key, or undefined if not found
  */
-export function getValueFromKey(
-  enumObj: Record<string, string>,
-  key: string,
-): string | undefined {
+export function getValueFromKey(enumObj: Record<string, string>, key: string): string | undefined {
   return enumObj[key];
 }
 
@@ -19,7 +16,7 @@ export function getValueFromKey(
  */
 export function getKeyFromValue(
   enumObj: Record<string, string>,
-  value: string,
+  value: string
 ): string | undefined {
   return Object.keys(enumObj).find((key) => enumObj[key] === value);
 }

@@ -1,6 +1,6 @@
-import * as Sequelize from "sequelize";
-import { DataTypes, Model, Optional } from "sequelize";
-import type { badges, badgesId } from "./badges.js";
+import * as Sequelize from 'sequelize';
+import { DataTypes, Model, Optional } from 'sequelize';
+import type { badges, badgesId } from './badges.js';
 
 export interface owned_badgesAttributes {
   userId: string;
@@ -41,8 +41,8 @@ export class owned_badges
           type: DataTypes.UUID,
           allowNull: false,
           references: {
-            model: "badges",
-            key: "badgeId",
+            model: 'badges',
+            key: 'badgeId',
           },
         },
         guild: {
@@ -52,16 +52,16 @@ export class owned_badges
       },
       {
         sequelize,
-        tableName: "owned_badges",
+        tableName: 'owned_badges',
         timestamps: true,
         indexes: [
           {
-            name: "FK_owned_badges_badges",
-            using: "BTREE",
-            fields: [{ name: "badgeId" }],
+            name: 'FK_owned_badges_badges',
+            using: 'BTREE',
+            fields: [{ name: 'badgeId' }],
           },
         ],
-      },
+      }
     );
   }
 }

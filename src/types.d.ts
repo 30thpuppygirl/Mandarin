@@ -1,12 +1,7 @@
-import type {
-  ChatInputCommandInteraction,
-  Client,
-  Message,
-  SlashCommandBuilder,
-} from "discord.js";
-import type { Sequelize } from "sequelize";
-import type { initModels } from "./models/init-models.js";
-import SCIMMY from "scimmy";
+import type { ChatInputCommandInteraction, Client, Message, SlashCommandBuilder } from 'discord.js';
+import type { Sequelize } from 'sequelize';
+import type { initModels } from './models/init-models.js';
+import SCIMMY from 'scimmy';
 
 export interface Mandarin extends Client {
   scimmy: SCIMMY;
@@ -41,7 +36,7 @@ export type CommandMap = Map<
 >;
 
 export type ScimListResponse<T> = {
-  schemas: ("urn:ietf:params:scim:api:messages:2.0:ListResponse" | string)[];
+  schemas: ('urn:ietf:params:scim:api:messages:2.0:ListResponse' | string)[];
   totalResults: number;
   itemsPerPage: number;
   startIndex: number;
@@ -49,7 +44,7 @@ export type ScimListResponse<T> = {
 };
 
 export type ScimErrorResponse = {
-  schemas: ("urn:ietf:params:scim:api:messages:2.0:Error" | string)[];
+  schemas: ('urn:ietf:params:scim:api:messages:2.0:Error' | string)[];
   status: number;
   scimType: string;
   detail: string;
@@ -85,7 +80,7 @@ export type ScimUser = {
 };
 
 export type ScimGroup = {
-  schemas: ("urn:ietf:params:scim:schemas:core:2.0:Group" | string)[];
+  schemas: ('urn:ietf:params:scim:schemas:core:2.0:Group' | string)[];
   id: string;
   displayName: string;
   members: {
@@ -104,17 +99,17 @@ export type ScimGroup = {
 
 export type ScimBulkOperation = (
   | {
-      method: "GET";
+      method: 'GET';
     }
   | {
-      method: "PATCH";
+      method: 'PATCH';
       data: {
-        schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"];
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'];
         Operations: ScimPatchOperation[];
       };
     }
   | {
-      method: "POST" | "PUT" | "DELETE";
+      method: 'POST' | 'PUT' | 'DELETE';
       data: {
         schemas: string[];
         Operations: unknown;
@@ -126,7 +121,7 @@ export type ScimBulkOperation = (
 };
 
 export type ScimPatchOperation = {
-  op: "add" | "remove" | "replace";
+  op: 'add' | 'remove' | 'replace';
   path?: string;
   value?: unknown;
 };

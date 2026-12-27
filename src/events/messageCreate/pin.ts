@@ -1,4 +1,4 @@
-import { MessageType, type Client, type Message } from "discord.js";
+import { MessageType, type Client, type Message } from 'discord.js';
 
 const validTypes = [
   MessageType.Default,
@@ -26,11 +26,9 @@ function doPin(target: Message<true>, pinMessage: boolean) {
   if (!target.pinned && pinMessage) {
     target.pin(`Pin added by ${target.author.username} (${target.author.id})`);
   } else if (target.pinned && !pinMessage) {
-    target.unpin(
-      `Pin removed by ${target.author.username} (${target.author.id})`,
-    );
+    target.unpin(`Pin removed by ${target.author.username} (${target.author.id})`);
   } else {
-    throw new Error("Nothing to do");
+    throw new Error('Nothing to do');
   }
 }
 
@@ -48,17 +46,14 @@ export default async function (_client: Client, message: Message<true>) {
   if (!message.content.match(/^\?(un)?pin$/)) {
     return;
   }
-  const pinMessage = message.content === "?pin";
+  const pinMessage = message.content === '?pin';
 
   const target = await message.fetchReference().catch((err) => {
-    if (!String(err).includes("MessageReferenceMissing")) console.error(err);
+    if (!String(err).includes('MessageReferenceMissing')) console.error(err);
     return null;
   });
   if (!target) {
-    feedback(
-      message,
-      "I couldn't fetch the replied message. Did you reply to one?",
-    );
+    feedback(message, "I couldn't fetch the replied message. Did you reply to one?");
     return;
   }
   if (!validTypes.includes(target.type)) {
@@ -74,8 +69,8 @@ export default async function (_client: Client, message: Message<true>) {
     try {
       doPin(target, pinMessage);
     } catch (err) {
-      if (String(err).includes("Nothing to do")) {
-        feedback(message, "Nothing to do, action was already taken");
+      if (String(err).includes('Nothing to do')) {
+        feedback(message, 'Nothing to do, action was already taken');
       } else {
         console.error(`Failed to manage pin of ${target.url}`, err);
         feedback(message, "An error occurred. I've informed the orchard!");
@@ -83,19 +78,18 @@ export default async function (_client: Client, message: Message<true>) {
     }
   }
 
-  const isAssistant =
-    message.member?.permissionsIn(message.channel).has("PinMessages") === true;
+  const isAssistant = message.member?.permissionsIn(message.channel).has('PinMessages') === true;
   if (message.channel.isThread()) {
     if (message.channel.ownerId === message.author.id) {
       handlePin(target, pinMessage);
     } else {
-      feedback(message, "Only the owner of the thread may pin messages");
+      feedback(message, 'Only the owner of the thread may pin messages');
     }
   } else {
     if (isAssistant) {
       handlePin(target, pinMessage);
     } else {
-      feedback(message, "You must be an assistant to use this publicly");
+      feedback(message, 'You must be an assistant to use this publicly');
     }
   }
 }

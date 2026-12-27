@@ -1,19 +1,10 @@
-import { GuildMember } from "discord.js";
-import { bulkGetGroups, getUser, request } from "../../helpers/scim.js";
-import { Mandarin, ScimGroup } from "../../types.js";
+import { GuildMember } from 'discord.js';
+import { bulkGetGroups, getUser, request } from '../../helpers/scim.js';
+import { Mandarin, ScimGroup } from '../../types.js';
 
-export default async function (
-  _: Mandarin,
-  oldMember: GuildMember,
-  member: GuildMember,
-) {
+export default async function (_: Mandarin, oldMember: GuildMember, member: GuildMember) {
   // Skip if SCIM is not configured
-  if (
-    !process.env.WIKI_URL ||
-    !process.env.WIKI_KEY ||
-    !process.env.DISCORD_MEMBER
-  )
-    return;
+  if (!process.env.WIKI_URL || !process.env.WIKI_KEY || !process.env.DISCORD_MEMBER) return;
   // Skip if no roles changed
   if (oldMember.roles.cache.size === member.roles.cache.size) return;
 
@@ -27,10 +18,10 @@ export default async function (
     .fetch(true)
     .catch((err) =>
       console.error(
-        "Failed to fetch member, might deactivate an account incorrectly",
+        'Failed to fetch member, might deactivate an account incorrectly',
         member.id,
-        err,
-      ),
+        err
+      )
     );
 
   // Figure out what roles IDs they gained and lost
@@ -59,7 +50,7 @@ export default async function (
   // than just a SCIM output
   const name = member.nickname ?? member.displayName ?? member.user.username;
   console.info(
-    `${name} (${member.id}) gained ${gainedGroups.length} groups and lost ${lostGroups.length} groups. Active? ${isActive}`,
+    `${name} (${member.id}) gained ${gainedGroups.length} groups and lost ${lostGroups.length} groups. Active? ${isActive}`
   );
 
   // Used in bulk operations for identifying the user
@@ -68,56 +59,56 @@ export default async function (
   // Create bulk operations (avoid later indentation)
   const operations = [
     {
-      method: "PATCH",
+      method: 'PATCH',
       path: `/Users/${user.id}`,
-      bulkId: "userActivation",
+      bulkId: 'userActivation',
       data: {
-        schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
         Operations: [
           {
             // Set user activation
-            op: "replace",
-            path: "active",
+            op: 'replace',
+            path: 'active',
             value: isActive,
           },
           {
             // Update display name
-            op: "replace",
-            path: "displayName",
+            op: 'replace',
+            path: 'displayName',
             value:
-              user.displayName.replace(/ \(Deactivated\)$/g, "") +
-              (isActive ? "" : " (Deactivated)"),
+              user.displayName.replace(/ \(Deactivated\)$/g, '') +
+              (isActive ? '' : ' (Deactivated)'),
           },
         ],
       },
     },
     ...lostGroups.map((group) => ({
-      method: "PATCH",
+      method: 'PATCH',
       path: `/Groups/${group.id}/members`,
-      bulkId: "groupRemoval_" + group.id,
+      bulkId: 'groupRemoval_' + group.id,
       data: {
         // Remove the user from the group they lost the role of
-        schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
         Operations: [
           {
-            op: "remove",
-            path: "members",
+            op: 'remove',
+            path: 'members',
             value: userMembership,
           },
         ],
       },
     })),
     ...gainedGroups.map((group) => ({
-      method: "PATCH",
+      method: 'PATCH',
       path: `/Groups/${group.id}/members`,
-      bulkId: "groupAddition_" + group.id,
+      bulkId: 'groupAddition_' + group.id,
       data: {
         // Add the user to the group they gained the role of
-        schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
         Operations: [
           {
-            op: "add",
-            path: "members",
+            op: 'add',
+            path: 'members',
             value: userMembership,
           },
         ],
@@ -126,37 +117,25 @@ export default async function (
   ];
 
   // Send the update request
-  const updateRequest = await request("/Bulk", {
-    method: "POST",
+  const updateRequest = await request('/Bulk', {
+    method: 'POST',
     headers: {
-      "content-type": "application/json",
+      'content-type': 'application/json',
     },
     body: JSON.stringify({
       Operations: operations,
-      schemas: ["urn:ietf:params:scim:api:messages:2.0:BulkRequest"],
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:BulkRequest'],
     }),
   })
     .then((r) => r.json())
-    .catch((err) =>
-      console.error(
-        "Failed to update user in wiki SCIM",
-        user.id,
-        member.id,
-        err,
-      ),
-    );
+    .catch((err) => console.error('Failed to update user in wiki SCIM', user.id, member.id, err));
 
   if (!updateRequest || !updateRequest.id) {
-    console.error(
-      "Update request appears to have failed",
-      user.id,
-      member.id,
-      updateRequest,
-    );
+    console.error('Update request appears to have failed', user.id, member.id, updateRequest);
   } else {
     console.info(
-      "Update request in wiki SCIM was successful(?)",
-      JSON.stringify(updateRequest.schemas),
+      'Update request in wiki SCIM was successful(?)',
+      JSON.stringify(updateRequest.schemas)
     );
   }
 }

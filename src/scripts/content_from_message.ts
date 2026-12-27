@@ -1,29 +1,29 @@
-import { Message as DiscordMsg } from "discord.js";
-import { Message as OllamaMsg } from "ollama";
-import type { Mandarin } from "../types.js";
-import consent from "./consent.js";
+import { Message as DiscordMsg } from 'discord.js';
+import { Message as OllamaMsg } from 'ollama';
+import type { Mandarin } from '../types.js';
+import consent from './consent.js';
 
 // Converts a discord.js message into an ollama-readable content object
 export default async function contentFromMessage(
   msg: DiscordMsg,
-  client: Mandarin,
+  client: Mandarin
 ): Promise<OllamaMsg> {
   if (
     !consent({
       client,
       userId: msg.author.id,
-      purpose: "generative-ai",
+      purpose: 'generative-ai',
     })
   ) {
     // Return nothing if the user didn't consent
     return {
-      role: "assistant",
-      content: "",
+      role: 'assistant',
+      content: '',
     };
   }
 
   const value = {
-    role: msg.author.id === client.user?.id ? "model" : "user",
+    role: msg.author.id === client.user?.id ? 'model' : 'user',
     content: JSON.stringify({
       id: msg.id,
       content: msg.content,
@@ -47,19 +47,14 @@ export default async function contentFromMessage(
 
   for (const attachment of msg.attachments.values()) {
     const promises = [];
-    if (attachment.contentType?.startsWith("image/")) {
+    if (attachment.contentType?.startsWith('image/')) {
       promises.push(
         fetch(attachment.url)
           .then((res) => res.bytes())
-          .then((buffer) =>
-            value.images.push(Buffer.from(buffer).toString("base64")),
-          )
+          .then((buffer) => value.images.push(Buffer.from(buffer).toString('base64')))
           .catch((err) =>
-            console.error(
-              `Failed to load attachment for contentFromMessage(${msg.url})`,
-              err,
-            ),
-          ),
+            console.error(`Failed to load attachment for contentFromMessage(${msg.url})`, err)
+          )
       );
     }
     await Promise.allSettled(promises);

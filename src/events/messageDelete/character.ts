@@ -1,6 +1,6 @@
-import { type Client, type Message } from "discord.js";
-import forumType from "../../helpers/forumType.js";
-import uniqueArray from "../../helpers/uniqueArray.js";
+import { type Client, type Message } from 'discord.js';
+import forumType from '../../helpers/forumType.js';
+import uniqueArray from '../../helpers/uniqueArray.js';
 
 export default async function (client: Client, message: Message) {
   if (message.id !== message.channel.id) {
@@ -23,12 +23,12 @@ export default async function (client: Client, message: Message) {
     }
 
     const lines = [
-      "<:red:1463381995596812389> | Permanently rejected due to original message deletion. You may **NOT** use them",
+      '<:red:1463381995596812389> | Permanently rejected due to original message deletion. You may **NOT** use them',
       // TODO: Remove hardcoded ID
-      `-# cc; <@${thread.ownerId || "1"}>`,
+      `-# cc; <@${thread.ownerId || '1'}>`,
     ];
     return thread.send({
-      content: lines.join("\n"),
+      content: lines.join('\n'),
     });
   }
 
@@ -51,12 +51,9 @@ export default async function (client: Client, message: Message) {
   }
 
   await thread.setAppliedTags(
-    uniqueArray([
-      rejected.id,
-      ...thread.appliedTags.filter((t) => !tagsToRemove.includes(t)),
-    ]),
-    "Author removed original message",
+    uniqueArray([rejected.id, ...thread.appliedTags.filter((t) => !tagsToRemove.includes(t))]),
+    'Author removed original message'
   );
   await sendNotice();
-  await thread.setLocked(true, "Author removed original message");
+  await thread.setLocked(true, 'Author removed original message');
 }

@@ -1,5 +1,5 @@
-import { type Message } from "discord.js";
-import type { Mandarin } from "../../types.js";
+import { type Message } from 'discord.js';
+import type { Mandarin } from '../../types.js';
 
 const mostRecentMsg = new Map<string, number>();
 
@@ -26,18 +26,16 @@ export default async function (client: Mandarin, message: Message<true>) {
     .then((messages) => messages.first())
     .catch((err) =>
       console.error(
-        "Failed to fetch latest message for sticky message check",
+        'Failed to fetch latest message for sticky message check',
         message.channel.id,
-        err,
-      ),
+        err
+      )
     );
   if (!latestMessage || latestMessage.id !== message.id) {
     // console.info(message.id, "-> not the latest message");
     return;
   }
-  const sticky = await client.models.sticky_messages.findByPk(
-    message.channel.id,
-  );
+  const sticky = await client.models.sticky_messages.findByPk(message.channel.id);
   if (!sticky) {
     // console.info(message.id, "-> no sticky!");
     return;
@@ -46,21 +44,15 @@ export default async function (client: Mandarin, message: Message<true>) {
   // Temporary to determine why this is happening
   console.log(
     message.url,
-    "has triggered a sticky message deployment",
-    message.cleanContent.slice(0, 32),
+    'has triggered a sticky message deployment',
+    message.cleanContent.slice(0, 32)
   );
 
   // Try to get the last message
-  const ourMessage = await message.channel.messages
-    .fetch(sticky.data.lastMessage)
-    .catch((err) => {
-      console.error(
-        "Failed to fetch our sticky message",
-        message.channel.id,
-        err,
-      );
-      return null;
-    });
+  const ourMessage = await message.channel.messages.fetch(sticky.data.lastMessage).catch((err) => {
+    console.error('Failed to fetch our sticky message', message.channel.id, err);
+    return null;
+  });
 
   if (ourMessage) {
     const current = mostRecentMsg.get(message.channel.id);
@@ -72,20 +64,12 @@ export default async function (client: Mandarin, message: Message<true>) {
 
     ourMessage
       .delete()
-      .catch((err) =>
-        console.error(
-          "Failed to cleanup sticky message",
-          message.channel.id,
-          err,
-        ),
-      );
+      .catch((err) => console.error('Failed to cleanup sticky message', message.channel.id, err));
   }
 
   message.channel
     .send(sticky.data.content)
-    .then((m) =>
-      sticky.update({ data: { ...sticky.data, lastMessage: m.id } }),
-    );
+    .then((m) => sticky.update({ data: { ...sticky.data, lastMessage: m.id } }));
   mostRecentMsg.set(message.channel.id, Date.now());
   // console.info(message.id, "-> updated!");
 
