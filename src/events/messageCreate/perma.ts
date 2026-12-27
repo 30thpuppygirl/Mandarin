@@ -3,11 +3,13 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
-  ThreadChannel,
-  type Client,
+  type ForumThreadChannel,
   type Message,
 } from 'discord.js';
+import stripIndents from '../../helpers/stripIndents.js';
 import uniqueArray from '../../helpers/uniqueArray.js';
+import { type Mandarin } from '../../types.js';
+import oxford_comma from '../../scripts/oxford_comma.js';
 
 const MATCHER =
   /(?:<#(\d+)>|https?:\/\/(?:\w+\.)?discord\.com\/channels\/(?:\d+)\/(\d+)(?:\/\d+)?)/g;
@@ -56,7 +58,31 @@ function extractIdsFromContent(content: string): {
   return { predIds, preyIds };
 }
 
-export default async function (client: Client, message: Message) {
+/**
+ * Converts a list of channel IDs to forum thread channels
+ */
+async function idsToThreads(client: Mandarin, ids: string[]): Promise<ForumThreadChannel[]> {
+  const threads: ForumThreadChannel[] = [];
+  for (const id of ids) {
+    const channel = await client.channels.fetch(id).catch(() => null);
+
+    if (!channel) {
+      continue;
+    }
+    // Forum thread channels are considered "public" threads
+    if (channel.type !== ChannelType.PublicThread) {
+      continue;
+    }
+    if (channel.parent?.type !== ChannelType.GuildForum) {
+      continue;
+    }
+
+    threads.push(channel);
+  }
+  return threads;
+}
+
+export default async function (client: Mandarin, message: Message) {
   if (message.partial) {
     await message.fetch();
   }
@@ -89,7 +115,7 @@ export default async function (client: Client, message: Message) {
           : await message.startThread({
               // Make a new one
               name: message.content.split('\n')[0].slice(0, 97),
-              reason: 'Automated scan for pred/prey ID failed',
+              reason: 'Creating feedback thread',
             });
       if (!thread) throw new Error('Somehow failed to get the thread for perma feedback');
       if (!thread.isSendable()) {
@@ -124,7 +150,7 @@ export default async function (client: Client, message: Message) {
     }
 
     makeThreadAndSend(
-      'Tangerine authorised private post. No action to take unless other messages appear, pinging her for vis'
+      'Tangerine authorised private post. No action to take unless other messages appear'
     );
   } else {
     if (message.channel.id !== process.env.DISCORD_PERMA) {
@@ -144,55 +170,35 @@ export default async function (client: Client, message: Message) {
   }
   if (!predIds || predIds.length !== 1) {
     // console.warn("Nothing for me to do, no pred ID found");
-    makeThreadAndSend(`pred ID is missing or invalid`);
+    makeThreadAndSend(`pred ID is missing`);
     return;
   }
 
-  const pred = await client.channels.fetch(predIds[0]).catch(() => null);
-  // For some reason, we couldn't fetch it!
-  if (!pred) {
-    makeThreadAndSend(`could not find pred thread - ${predIds[0]}`);
-    return;
-  }
-  // Pred isn't a thread
-  if (!pred.isThread()) {
-    makeThreadAndSend(`pred ID is not a thread channel - ${predIds[0]}`);
-    return;
-  }
-  // Invalid pred thread parent
-  if (pred.parent?.type !== ChannelType.GuildForum) {
-    makeThreadAndSend(`pred ID is not a forum post - ${predIds[0]}`);
-    return;
-  }
-  // Pred isn't the author of the message
-  if (pred.ownerId !== message.author.id) {
-    makeThreadAndSend("perma posts must be made by the pred's author");
+  const predThreads = await idsToThreads(client, predIds);
+  const invalidPreds = predIds.filter((id) => !predThreads.some((thread) => thread.id === id));
+  if (invalidPreds.length > 0) {
+    makeThreadAndSend(`pred ID is invalid - ${invalidPreds.join(', ')}`);
     return;
   }
 
-  // Eagerly fetch all prey threads
-  let preyThreads = (await Promise.all(
-    preyIds.map((preyId) => client.channels.fetch(preyId).catch(() => null))
-  )) as ThreadChannel<true>[];
-  // Basic filtration
-  const invalidPrey = preyThreads.filter(
-    (prey) =>
-      !prey || // It must exist
-      !prey.isThread() || // Forum posts (threads)
-      !prey.parent || // Must have a parent
-      prey.parent.type !== ChannelType.GuildForum // Must be a forum channel
+  const preyThreads = await idsToThreads(client, preyIds);
+  const invalidPreys = preyIds.filter((id) => !preyThreads.some((thread) => thread.id === id));
+  if (invalidPreys.length > 0) {
+    makeThreadAndSend(`prey ID is invalid - ${invalidPreys.join(', ')}`);
+    return;
+  }
+
+  // A pred didn't author the perma
+  if (!predThreads.some((pred) => pred.ownerId === message.author.id)) {
+    makeThreadAndSend("perma posts must be made by a pred's author");
+    return;
+  }
+
+  // Someone tried self RP. One of the prey shares the same
+  // author as a pred
+  const selfOwned = preyThreads.filter((prey) =>
+    predThreads.some((pred) => pred.ownerId === prey.ownerId)
   );
-  if (invalidPrey.length === preyThreads.length) {
-    // All prey are invalid. Stop processing.
-    makeThreadAndSend(`prey ID is invalid - ${invalidPrey.map((prey) => prey?.id).join(', ')}`);
-    return;
-  } else if (invalidPrey.length > 0) {
-    // Otherwise, we can toss them aside
-    preyThreads = preyThreads.filter((prey) => !invalidPrey.includes(prey));
-  }
-
-  // Do any of the prey share the same ownerId as the pred? If so, that's self RP
-  const selfOwned = preyThreads.filter((prey) => prey.ownerId === pred.ownerId);
   if (selfOwned.length > 0) {
     makeThreadAndSend(
       `one or more prey share the pred's author - ${selfOwned.map((prey) => prey.id).join(', ')}`
@@ -201,26 +207,23 @@ export default async function (client: Client, message: Message) {
   }
 
   // Verify all affected parties are mentioned
-  if (!message.mentions.parsedUsers.has(pred.ownerId)) {
-    makeThreadAndSend(`pred owner is not mentioned in message - <#${pred.id}>`);
-    return;
+  for (const pred of predThreads) {
+    if (!message.mentions.parsedUsers.has(pred.ownerId)) {
+      makeThreadAndSend(`pred's author is not mentioned in message - <#${pred.id}>`);
+      return;
+    }
   }
   for (const prey of preyThreads) {
-    if (!prey.parent) {
-      makeThreadAndSend(`prey ID is missing a parent - ${prey.id}`);
-      continue;
-    }
-
-    // Can't find the prey's owner in the list of mentions
     if (!message.mentions.parsedUsers.has(prey.ownerId)) {
-      makeThreadAndSend(`prey owner is not mentioned in message - <#${prey.id}>`);
+      makeThreadAndSend(`prey's author is not mentioned in message - <#${prey.id}>`);
       return;
     }
   }
 
+  // Template leader to the messages
+  const formattedPreds = oxford_comma(...predThreads.map((p) => p.toString()));
+  const leader = `Courtesy of ${formattedPreds} in a [new entry](${message.url}),`;
   for (const prey of preyThreads) {
-    // This can't happen, we check above
-    // But TypeScript is picky
     if (!prey.parent) {
       makeThreadAndSend(`prey ID is missing a parent - ${prey.id}`);
       continue;
@@ -250,21 +253,24 @@ export default async function (client: Client, message: Message) {
         ]),
         "Character perma'd with no ticket"
       );
-      await prey.send({
-        content: '<:red:1463381995596812389> | *No ticket to prevent the inevitable.*',
-      });
+      await prey.send(
+        `<:red:1463381995596812389> | *${leader} lacks a ticket prevent the inevitable.*`
+      );
     } else if (prey.appliedTags.includes(specialTags['Ticket Available'])) {
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
-          .setCustomId('ticket_yes')
+          .setCustomId(`perma:ticket_yes`)
           .setLabel('Using my ticket')
           .setStyle(ButtonStyle.Primary),
         new ButtonBuilder()
-          .setCustomId('ticket_no')
+          .setCustomId(`perma:ticket_no`)
           .setLabel('Not using my ticket')
           .setStyle(ButtonStyle.Danger)
       );
-      const msg = `<a:flashing_yellow:1463381971051745576> | *The conductor's PA approaches,* "Tickets please!"\n-# cc; <@${prey.ownerId}>`;
+      const msg = stripIndents(
+        `<a:flashing_yellow:1463381971051745576> | *${leader} the conductor's PA approaches;* "Tickets please!"
+        -# cc; <@${prey.ownerId}>`
+      );
       await prey.send({ content: msg, components: [row] });
     } else {
       // No ticket!
@@ -275,12 +281,24 @@ export default async function (client: Client, message: Message) {
         ]),
         "Character perma'd with no ticket"
       );
-      await prey.send({
-        content:
-          '<:red:1463381995596812389> | *No ticket to prevent the inevitable.*\n-# Approval was not granted, so no ticket can be used',
-      });
+      await prey.send(
+        stripIndents(
+          `<:red:1463381995596812389> | *${leader} lacks a ticket prevent the inevitable.*
+        -# Approval was not granted, so no ticket can be used`
+        )
+      );
     }
 
     return;
+  }
+  for (const pred of predThreads) {
+    if (!pred.parent) {
+      makeThreadAndSend(`pred ID is missing a parent - ${pred.id}`);
+      continue;
+    }
+
+    await pred.send(
+      `${pred.toString()} claimed ${oxford_comma(...preyThreads.map((p) => p.toString()))} in a [new entry](${message.url})`
+    );
   }
 }

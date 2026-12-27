@@ -1,12 +1,13 @@
-import { Client, Interaction } from 'discord.js';
+import type { Interaction } from 'discord.js';
 import uniqueArray from '../../helpers/uniqueArray.js';
+import type { Mandarin } from '../../types.js';
 
-export default async function (client: Client, interaction: Interaction) {
+export default async function (client: Mandarin, interaction: Interaction) {
   if (!interaction.isButton()) {
     return;
   }
 
-  if (!interaction.customId.startsWith('ticket_')) {
+  if (!interaction.customId.startsWith('perma:ticket_')) {
     return;
   }
   if (!interaction.channel?.isThread()) {
@@ -61,13 +62,19 @@ export default async function (client: Client, interaction: Interaction) {
     return;
   }
 
-  if (interaction.customId === 'ticket_no') {
+  if (interaction.customId === 'perma:ticket_no') {
     await interaction.channel.setAppliedTags(
       uniqueArray([specialTags["Perma'd"], ...otherTags]),
       'Author voluntarily elected to forgo a ticket'
     );
+    const message = interaction.message.content
+      .replace('<a:flashing_yellow:1463381971051745576>', '<:red:1463381995596812389>')
+      .replace(
+        /, (.+)/,
+        `, ${interaction.channel.toString()} decided a ticket wasn't worth using.*`
+      );
     await interaction.editReply({
-      content: '<:red:1463381995596812389> | *Ticket torn, never to be used.*',
+      content: message,
       components: [],
     });
   } else {
@@ -75,8 +82,14 @@ export default async function (client: Client, interaction: Interaction) {
       uniqueArray([specialTags['No Ticket'], ...otherTags]),
       'Author used ticket to avoid perma'
     );
+    const message = interaction.message.content
+      .replace('<a:flashing_yellow:1463381971051745576>', '<:yellow:1463381940978716693>')
+      .replace(
+        /, (.+)/,
+        `, ${interaction.channel.toString()} used a ticket. ${client.user?.toString()} warned,* "Last chance..."`
+      );
     await interaction.editReply({
-      content: '<:yellow:1463381940978716693> | *Ticket torn, last chance...*',
+      content: message,
       components: [],
     });
   }
