@@ -1,8 +1,3 @@
-// The generative AI edit can be found within src/scrapped/easter_egg.ts_disabled
-// It won't return.
-//
-// TODO: Remove this in ~Dec 2026
-
 import type { Client, Message } from "discord.js";
 
 export default async function (client: Client, message: Message) {
@@ -37,7 +32,7 @@ export default async function (client: Client, message: Message) {
 
   const text =
     message.author.id === "638180379215396875"
-      ? `*The fox baps the former conductor,* "Turn me into Kallie first before you start asking me things."`
+      ? `*Baps the fox,* "You're my owner!"`
       : isAssistant
         ? `*She shakes her head and her ears twitch,* "You're an assistant.. but what you want me to do is not in my list of duties."`
         : `*The fox looks at ${message.author.toString()} and shakes her head,* "If you think you're going to get me to do that, you're mistaken. I serve the assistants, not you."`;
