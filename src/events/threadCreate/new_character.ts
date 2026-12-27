@@ -11,7 +11,9 @@ function checkContent(content: string): string[] {
   for (const term of requiredTerms) {
     if (!content.match(term)) {
       // console.log(term, content.match(term));
-      failedValidations.push('Missing ' + term.source.toLowerCase().replace(/\?/g, ''));
+      failedValidations.push(
+        'Missing ' + term.source.toLowerCase().replace(/\?/g, '').replace(/\\b/g, '')
+      );
     }
   }
   if (!content.match(/\b(?:Turn.?off|Limit)\b/i)) {
