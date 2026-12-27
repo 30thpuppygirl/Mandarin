@@ -8,8 +8,8 @@ import {
 } from 'discord.js';
 import stripIndents from '../../helpers/stripIndents.js';
 import uniqueArray from '../../helpers/uniqueArray.js';
-import { type Mandarin } from '../../types.js';
 import oxford_comma from '../../scripts/oxford_comma.js';
+import { type Mandarin } from '../../types.js';
 
 const MATCHER =
   /(?:<#(\d+)>|https?:\/\/(?:\w+\.)?discord\.com\/channels\/(?:\d+)\/(\d+)(?:\/\d+)?)/g;
@@ -288,8 +288,6 @@ export default async function (client: Mandarin, message: Message) {
         )
       );
     }
-
-    return;
   }
   for (const pred of predThreads) {
     if (!pred.parent) {
