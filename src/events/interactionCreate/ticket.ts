@@ -70,12 +70,12 @@ export default async function (client: Mandarin, interaction: Interaction) {
     const message = interaction.message.content
       .replace('<a:flashing_yellow:1463381971051745576>', '<:red:1463381995596812389>')
       .replace(
-        /, (.+)/,
-        `, ${interaction.channel.toString()} decided a ticket wasn't worth using.*`
+        /entry, (.+)/s,
+        `entry, ${interaction.channel.toString()} decided a ticket wasn't worth using.*`
       );
     await interaction.editReply({
       content: message,
-      components: [],
+      components: [interaction.message.components[0]],
     });
   } else {
     await interaction.channel.setAppliedTags(
@@ -85,12 +85,12 @@ export default async function (client: Mandarin, interaction: Interaction) {
     const message = interaction.message.content
       .replace('<a:flashing_yellow:1463381971051745576>', '<:yellow:1463381940978716693>')
       .replace(
-        /, (.+)/,
-        `, ${interaction.channel.toString()} used a ticket. ${client.user?.toString()} warned,* "Last chance..."`
+        /entry, (.+)/s,
+        `entry, ${interaction.channel.toString()} used a ticket. ${client.user?.toString()} warned ${interaction.user.toString()},* "Last chance..."`
       );
     await interaction.editReply({
       content: message,
-      components: [],
+      components: [interaction.message.components[0]],
     });
   }
 }

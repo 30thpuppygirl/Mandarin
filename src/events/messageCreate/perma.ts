@@ -1,86 +1,11 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ChannelType,
-  type ForumThreadChannel,
-  type Message,
-} from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type Message } from 'discord.js';
 import stripIndents from '../../helpers/stripIndents.js';
 import uniqueArray from '../../helpers/uniqueArray.js';
+import ids_from_content from '../../scripts/ids_from_content.js';
+import ids_to_threads from '../../scripts/ids_to_threads.js';
 import oxford_comma from '../../scripts/oxford_comma.js';
+import send_in_thread from '../../scripts/send_in_thread.js';
 import { type Mandarin } from '../../types.js';
-
-const MATCHER =
-  /(?:<#(\d+)>|https?:\/\/(?:\w+\.)?discord\.com\/channels\/(?:\d+)\/(\d+)(?:\/\d+)?)/g;
-
-// Utility to extract pred and prey IDs from message content
-function extractIdsFromContent(content: string): {
-  predIds: string[];
-  preyIds: string[];
-} {
-  const predIds: string[] = [],
-    preyIds: string[] = [];
-  let charType: 'pred' | 'prey' | null = null;
-
-  const lines = content.toLowerCase().split('\n');
-  for (const line of lines) {
-    // Set the character type for this and the following lines
-    if (line.includes('pred') || line.includes('prey')) {
-      charType = line.includes('pred') ? 'pred' : 'prey';
-    }
-    // We haven't hit a valid line yet
-    if (!charType) continue;
-
-    let matchMade = false;
-    // Match all channel mentions and URLs in the line
-    const allMatches = line.matchAll(MATCHER);
-    for (const [, channelMatch, urlMatch] of allMatches) {
-      // No match continue to next line
-      if (!channelMatch && !urlMatch) continue;
-      // Mark match made!
-      matchMade = true;
-
-      // Add matched ID to array
-      if (charType === 'pred') {
-        predIds.push(channelMatch || urlMatch);
-      } else {
-        preyIds.push(channelMatch || urlMatch);
-      }
-    }
-
-    // No matches and we've consumed the pred & prey, stop processing
-    if (!matchMade && preyIds.length > 0 && predIds.length > 0) {
-      break;
-    }
-  }
-
-  return { predIds, preyIds };
-}
-
-/**
- * Converts a list of channel IDs to forum thread channels
- */
-async function idsToThreads(client: Mandarin, ids: string[]): Promise<ForumThreadChannel[]> {
-  const threads: ForumThreadChannel[] = [];
-  for (const id of ids) {
-    const channel = await client.channels.fetch(id).catch(() => null);
-
-    if (!channel) {
-      continue;
-    }
-    // Forum thread channels are considered "public" threads
-    if (channel.type !== ChannelType.PublicThread) {
-      continue;
-    }
-    if (channel.parent?.type !== ChannelType.GuildForum) {
-      continue;
-    }
-
-    threads.push(channel);
-  }
-  return threads;
-}
 
 export default async function (client: Mandarin, message: Message) {
   if (message.partial) {
@@ -98,35 +23,6 @@ export default async function (client: Mandarin, message: Message) {
   // Non-canon - ignore this post!
   if (message.content.match(/non[- ]?canon/i)) {
     return;
-  }
-
-  async function makeThreadAndSend(content: string) {
-    if (inThread) {
-      console.warn(`Private thread <#${message.channelId}> | ${content}`);
-      return;
-    }
-
-    // console.warn("ebebebebeb", content);
-    try {
-      const thread = message.channel.isThread()
-        ? message.channel // Channel is already a thread!
-        : message.hasThread
-          ? message.thread // Grab existing thread
-          : await message.startThread({
-              // Make a new one
-              name: message.content.split('\n')[0].slice(0, 97),
-              reason: 'Creating feedback thread',
-            });
-      if (!thread) throw new Error('Somehow failed to get the thread for perma feedback');
-      if (!thread.isSendable()) {
-        return;
-      }
-      thread.send({
-        content: `<:yellow:1463381940978716693> | ${message.author.toString()}, ${content}`,
-      });
-    } catch (err: unknown) {
-      console.error('Failed to send notification', (err as Error).stack || err);
-    }
   }
 
   const inThread = message.channel.isThread();
@@ -149,7 +45,8 @@ export default async function (client: Mandarin, message: Message) {
       return;
     }
 
-    makeThreadAndSend(
+    send_in_thread(
+      message,
       'Tangerine authorised private post. No action to take unless other messages appear'
     );
   } else {
@@ -157,40 +54,34 @@ export default async function (client: Mandarin, message: Message) {
       return;
     }
   }
-  // console.info("passed all checks, begin processing");
-
-  const { preyIds, predIds } = extractIdsFromContent(message.content);
-  // console.info(preyIds);
 
   // Just verify we picked up the prey and preds
+  const { preyIds, predIds } = ids_from_content(message.content);
   if (!preyIds || preyIds.length === 0) {
-    // console.warn("Nothing for me to do, no prey IDs found");
-    makeThreadAndSend(`prey ID is missing`);
+    send_in_thread(message, `prey ID is missing`);
     return;
   }
-  if (!predIds || predIds.length !== 1) {
-    // console.warn("Nothing for me to do, no pred ID found");
-    makeThreadAndSend(`pred ID is missing`);
+  if (!predIds || predIds.length === 0) {
+    send_in_thread(message, `pred ID is missing`);
     return;
   }
 
-  const predThreads = await idsToThreads(client, predIds);
+  const predThreads = await ids_to_threads(client, predIds);
   const invalidPreds = predIds.filter((id) => !predThreads.some((thread) => thread.id === id));
   if (invalidPreds.length > 0) {
-    makeThreadAndSend(`pred ID is invalid - ${invalidPreds.join(', ')}`);
+    send_in_thread(message, `pred ID is invalid - ${invalidPreds.join(', ')}`);
     return;
   }
-
-  const preyThreads = await idsToThreads(client, preyIds);
+  const preyThreads = await ids_to_threads(client, preyIds);
   const invalidPreys = preyIds.filter((id) => !preyThreads.some((thread) => thread.id === id));
   if (invalidPreys.length > 0) {
-    makeThreadAndSend(`prey ID is invalid - ${invalidPreys.join(', ')}`);
+    send_in_thread(message, `prey ID is invalid - ${invalidPreys.join(', ')}`);
     return;
   }
 
   // A pred didn't author the perma
   if (!predThreads.some((pred) => pred.ownerId === message.author.id)) {
-    makeThreadAndSend("perma posts must be made by a pred's author");
+    send_in_thread(message, "perma posts must be made by a pred's author");
     return;
   }
 
@@ -200,7 +91,7 @@ export default async function (client: Mandarin, message: Message) {
     predThreads.some((pred) => pred.ownerId === prey.ownerId)
   );
   if (selfOwned.length > 0) {
-    makeThreadAndSend(
+    send_in_thread(message,
       `one or more prey share the pred's author - ${selfOwned.map((prey) => prey.id).join(', ')}`
     );
     return;
@@ -209,23 +100,71 @@ export default async function (client: Mandarin, message: Message) {
   // Verify all affected parties are mentioned
   for (const pred of predThreads) {
     if (!message.mentions.parsedUsers.has(pred.ownerId)) {
-      makeThreadAndSend(`pred's author is not mentioned in message - <#${pred.id}>`);
+      send_in_thread(message, `pred's author is not mentioned in message - <#${pred.id}>`);
+      return;
+    }
+    if (!pred.parent) {
+      send_in_thread(message, `pred ID is missing a parent - ${pred.id}`);
+      return;
+    }
+
+    const tags = pred.parent.availableTags;
+    const specialTags = {
+      "Perma'd": tags.find((tag) => tag.name === "Perma'd")?.id,
+      Rejected: tags.find((tag) => tag.name === 'Rejected')?.id,
+      Retired: tags.find((tag) => tag.name === 'Retired')?.id,
+    } as Record<string, string>;
+
+    if (pred.appliedTags.includes(specialTags['Retired'])) {
+      send_in_thread(message, `pred ID is retired - ${pred.url}`);
+      return;
+    } else if (pred.appliedTags.includes(specialTags['Rejected'])) {
+      send_in_thread(message, `pred ID is rejected - ${pred.url}`);
+      return;
+    } else if (pred.appliedTags.includes(specialTags["Perma'd"])) {
+      send_in_thread(message, `pred ID is perma'd - ${pred.url}`);
       return;
     }
   }
   for (const prey of preyThreads) {
     if (!message.mentions.parsedUsers.has(prey.ownerId)) {
-      makeThreadAndSend(`prey's author is not mentioned in message - <#${prey.id}>`);
+      send_in_thread(message, `prey's author is not mentioned in message - <#${prey.id}>`);
+      return;
+    }
+    if (!prey.parent) {
+      send_in_thread(message, `prey ID is missing a parent - ${prey.id}`);
+      return;
+    }
+
+    const tags = prey.parent.availableTags;
+    const specialTags = {
+      "Perma'd": tags.find((tag) => tag.name === "Perma'd")?.id,
+      Rejected: tags.find((tag) => tag.name === 'Rejected')?.id,
+      Retired: tags.find((tag) => tag.name === 'Retired')?.id,
+    } as Record<string, string>;
+
+    if (prey.appliedTags.includes(specialTags['Retired'])) {
+      send_in_thread(message, `prey ID is retired - ${prey.url}`);
+      return;
+    } else if (prey.appliedTags.includes(specialTags['Rejected'])) {
+      send_in_thread(message, `prey ID is rejected - ${prey.url}`);
+      return;
+    } else if (prey.appliedTags.includes(specialTags["Perma'd"])) {
+      send_in_thread(message, `prey ID is perma'd - ${prey.url}`);
       return;
     }
   }
 
+  const readRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Read more~').setURL(message.url)
+  );
+
   // Template leader to the messages
   const formattedPreds = oxford_comma(...predThreads.map((p) => p.toString()));
-  const leader = `Courtesy of ${formattedPreds} in a [new entry](${message.url}),`;
+  const leader = `Courtesy of ${formattedPreds} in a new entry,`;
   for (const prey of preyThreads) {
     if (!prey.parent) {
-      makeThreadAndSend(`prey ID is missing a parent - ${prey.id}`);
+      send_in_thread(message, `prey ID is missing a parent - ${prey.id}`);
       continue;
     }
 
@@ -234,18 +173,9 @@ export default async function (client: Mandarin, message: Message) {
       "Perma'd": tags.find((tag) => tag.name === "Perma'd")?.id,
       'No Ticket': tags.find((tag) => tag.name === 'No Ticket')?.id,
       'Ticket Available': tags.find((tag) => tag.name === 'Ticket Available')?.id,
-      Retired: tags.find((tag) => tag.name === 'Retired')?.id,
     } as Record<string, string>;
 
-    if (prey.appliedTags.includes(specialTags['Retired'])) {
-      // console.warn("Nothing for me to do, retired");
-      makeThreadAndSend(`prey ID is retired - ${prey.url}`);
-      continue;
-    } else if (prey.appliedTags.includes(specialTags["Perma'd"])) {
-      // console.warn("Nothing for me to do, already perma'd");
-      makeThreadAndSend(`prey ID is perma'd - ${prey.url}`);
-      continue;
-    } else if (prey.appliedTags.includes(specialTags['No Ticket'])) {
+    if (prey.appliedTags.includes(specialTags['No Ticket'])) {
       await prey.setAppliedTags(
         uniqueArray([
           specialTags["Perma'd"],
@@ -253,11 +183,12 @@ export default async function (client: Mandarin, message: Message) {
         ]),
         "Character perma'd with no ticket"
       );
-      await prey.send(
-        `<:red:1463381995596812389> | *${leader} lacks a ticket prevent the inevitable.*`
-      );
+      await prey.send({
+        content: `<:red:1463381995596812389> | *${leader} ${prey.toString()} has been permanently removed from the manifest due to a lack of a ticket.*`,
+        components: [readRow],
+      });
     } else if (prey.appliedTags.includes(specialTags['Ticket Available'])) {
-      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      const actionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
           .setCustomId(`perma:ticket_yes`)
           .setLabel('Using my ticket')
@@ -271,7 +202,7 @@ export default async function (client: Mandarin, message: Message) {
         `<a:flashing_yellow:1463381971051745576> | *${leader} the conductor's PA approaches;* "Tickets please!"
         -# cc; <@${prey.ownerId}>`
       );
-      await prey.send({ content: msg, components: [row] });
+      await prey.send({ content: msg, components: [readRow, actionRow] });
     } else {
       // No ticket!
       await prey.setAppliedTags(
@@ -281,22 +212,26 @@ export default async function (client: Mandarin, message: Message) {
         ]),
         "Character perma'd with no ticket"
       );
-      await prey.send(
-        stripIndents(
+      await prey.send({
+        content: stripIndents(
           `<:red:1463381995596812389> | *${leader} lacks a ticket prevent the inevitable.*
         -# Approval was not granted, so no ticket can be used`
-        )
-      );
+        ),
+        components: [readRow],
+      });
     }
   }
+
+  const formattedPrey = oxford_comma(...preyThreads.map((p) => p.toString()));
   for (const pred of predThreads) {
     if (!pred.parent) {
-      makeThreadAndSend(`pred ID is missing a parent - ${pred.id}`);
+      send_in_thread(message, `pred ID is missing a parent - ${pred.id}`);
       continue;
     }
 
-    await pred.send(
-      `${pred.toString()} claimed ${oxford_comma(...preyThreads.map((p) => p.toString()))} in a [new entry](${message.url})`
-    );
+    await pred.send({
+      content: `<:yellow:1463381940978716693> | *${formattedPreds} claimed ${formattedPrey} in a new entry.*`,
+      components: [readRow],
+    });
   }
 }
