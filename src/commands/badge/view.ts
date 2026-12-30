@@ -19,14 +19,57 @@ export default async ({ client, interaction }: CommandRunArgs) => {
 
   if (badgeId) {
     const badge = await client.models.badges.findByPk(badgeId);
+    if (!badge) {
+      interaction.editReply({
+        embeds: [
+          {
+            title: 'No Badge Found',
+            description: `No badge with the ID \`${badgeId}\` was found. Use the autocomplete`,
+            color: 0xff0000,
+            timestamp: new Date().toISOString(),
+          },
+        ],
+      });
+      return;
+    }
+
+    const holders = await badge.getOwned_badges().catch((err) => {
+      console.error('Failed to count badge owners', badgeId, err);
+      return [];
+    });
+    const allOwners = await client.models.owned_badges.count().catch((err) => {
+      console.error('Failed to count all badge owners', badgeId, err);
+      // Provide a safe value for future math
+      return holders.length;
+    });
+
+    const fields = [
+      {
+        name: `Badge Holders (${holders.length} Total)`,
+        value:
+          holders
+            .slice(0, 10)
+            .map((o) => `<@${o.userId}>`)
+            .join(', ') || 'None',
+        inline: true,
+      },
+      {
+        name: 'Rarity',
+        value: String(Number((holders.length / allOwners) * 100).toFixed(2)) + '%',
+        inline: true,
+      },
+    ];
     return interaction.editReply({
       embeds: [
         {
-          color: badge ? Math.random() * 0xfffff : 0xff0000,
-          title: badge?.name ?? 'Badge not found',
-          description: badge
-            ? `By <@${badge.owner}>: ${badge.description || 'No description'}`
-            : 'The badge you specified does not exist. Use the autocomplete',
+          color: Math.random() * 0xfffff,
+          title: badge.name,
+          description: `By <@${badge.owner}>: ${badge.description || 'No description'}`,
+          fields,
+          footer: {
+            text: "Rarity is the percent of users who own this badge out of all badge holders"
+          },
+          timestamp: new Date().toISOString(),
         },
       ],
     });
