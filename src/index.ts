@@ -1,10 +1,11 @@
 import { ApplicationCommandDataResolvable, Client, IntentsBitField, Partials } from 'discord.js';
 import dotenv from 'dotenv';
-import { Sequelize } from 'sequelize';
+import { type Options, Sequelize } from 'sequelize';
 import { initModels } from './models/init-models.js';
 import load_commands from './scripts/load_commands.js';
 import load_events from './scripts/load_events.js';
 import type { Mandarin } from './types.js';
+import type { ConnectionOptions } from 'mysql2';
 
 const isTesting =
   process.env.NODE_ENV === 'test' ||
@@ -39,23 +40,29 @@ if (!process.env.MYSQL_DB || !process.env.MYSQL_USER || !process.env.MYSQL_PASSW
 }
 
 try {
+  const config: Options & { dialectOptions: ConnectionOptions } = {
+    dialect: 'mysql',
+    logging: process.env.NODE_ENV === 'development' ? console.log : false,
+    benchmark: process.env.NODE_ENV === 'development',
+    dialectOptions: {}
+  };
+  //? config.ssl does nothing. Use dialectOptions
+
+  // Sequelize enforces socket over host/port
+  if (process.env.MYSQL_SOCKET) {
+    console.info("Using socket for MySQL, host/port are ignored")
+    config.dialectOptions.socketPath = process.env.MYSQL_SOCKET;
+  } else {
+    console.info("Using host/port to connect to MySQL");
+    config.host = process.env.MYSQL_HOST || 'localhost';
+    config.port = Number(process.env.MYSQL_PORT || 3306);
+  }
+
   client.sequelize = new Sequelize(
     process.env.MYSQL_DB,
     process.env.MYSQL_USER,
     process.env.MYSQL_PASSWD,
-    {
-      host: process.env.MYSQL_HOST || 'localhost',
-      dialect: 'mysql',
-      logging: process.env.NODE_ENV === 'development' ? console.log : false,
-      benchmark: process.env.NODE_ENV === 'development',
-      port: Number(process.env.MYSQL_PORT || 3306),
-      dialectOptions: {
-        // Only enable if you trust the network path, such
-        // as a docker container. Otherwise...
-        // !DO NOT ENABLE THIS!
-        allowPublicKeyRetrieval: process.env.MYSQL_APKR === 'true',
-      },
-    }
+    config
   );
 
   await client.sequelize.authenticate();
