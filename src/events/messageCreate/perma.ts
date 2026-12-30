@@ -67,15 +67,13 @@ export default async function (client: Mandarin, message: Message) {
   }
 
   const predThreads = await ids_to_threads(client, predIds);
-  const invalidPreds = predIds.filter((id) => !predThreads.some((thread) => thread.id === id));
-  if (invalidPreds.length > 0) {
-    send_in_thread(message, `pred ID is invalid - ${invalidPreds.join(', ')}`);
+  if (predThreads.length === 0) {
+    send_in_thread(message, 'no preds found from ids - ' + predIds.join(', '));
     return;
   }
   const preyThreads = await ids_to_threads(client, preyIds);
-  const invalidPreys = preyIds.filter((id) => !preyThreads.some((thread) => thread.id === id));
-  if (invalidPreys.length > 0) {
-    send_in_thread(message, `prey ID is invalid - ${invalidPreys.join(', ')}`);
+  if (preyThreads.length === 0) {
+    send_in_thread(message, 'no prey found from ids - ' + preyIds.join(', '));
     return;
   }
 
@@ -91,7 +89,8 @@ export default async function (client: Mandarin, message: Message) {
     predThreads.some((pred) => pred.ownerId === prey.ownerId)
   );
   if (selfOwned.length > 0) {
-    send_in_thread(message,
+    send_in_thread(
+      message,
       `one or more prey share the pred's author - ${selfOwned.map((prey) => prey.id).join(', ')}`
     );
     return;
