@@ -7,7 +7,7 @@ function checkContent(content: string): string[] {
   const failedValidations: string[] = [];
 
   // Required terms
-  const requiredTerms = [/\bAge\b/i, /\bName\b/i, /\bKinks?\b/i, /\bSexuality\b/i];
+  const requiredTerms = [/\bAge\b/i, /\bName\b/i, /\bKinks?\b/i];
   for (const term of requiredTerms) {
     if (!content.match(term)) {
       // console.log(term, content.match(term));
@@ -16,7 +16,10 @@ function checkContent(content: string): string[] {
       );
     }
   }
-  if (!content.match(/\b(?:Turn.?off|Limit)\b/i)) {
+  if (!content.match(/\bSexual(ity| Orientation)\b/i)) {
+    failedValidations.push('Missing sexuality');
+  }
+  if (!content.match(/\b(Turn.?off|Limit)s?\b/i)) {
     // console.log("limit", content.match(/(?:Turn.?off|Limit)/i));
     failedValidations.push('Missing limits');
   }
