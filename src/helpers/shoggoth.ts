@@ -26,6 +26,7 @@ export type ShoggothEffect = (
   | { kind: 'update' }
   | { kind: 'reply'; placeholder?: string }
   | { kind: 'modal' }
+  | { kind: 'commandManifest' }
   | { kind: 'replaceBoard'; channel: string; message: string; placeholder: string; revision: number }
 ) &
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -143,6 +144,7 @@ export async function applyEffects(
 ) {
   let originalDone = interaction.replied;
   for (const effect of effects) {
+    if (effect.kind === 'commandManifest') continue;
     const { body, bits, ephemeral } = messagePayload(effect.payload);
 
     switch (effect.kind) {
