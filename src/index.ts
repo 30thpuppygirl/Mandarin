@@ -2,6 +2,7 @@ import { ApplicationCommandDataResolvable, Client, IntentsBitField, Partials } f
 import dotenv from 'dotenv';
 import { type Options, Sequelize } from 'sequelize';
 import { initModels } from './models/init-models.js';
+import { registerStartupCommands } from './helpers/shoggoth-forward.js';
 import load_commands from './scripts/load_commands.js';
 import load_events from './scripts/load_events.js';
 import type { Mandarin } from './types.js';
@@ -93,7 +94,9 @@ client.on('clientReady', async () => {
   console.info(
     `Hello, I am ${client.user.tag} with ${payload.length} commands on the way to Discord`
   );
-  client.application.commands.set(payload);
+  await registerStartupCommands(client, payload).catch((error) => {
+    console.error('Failed to register commands:', error);
+  });
 });
 
 client.on('interactionCreate', async (interaction) => {

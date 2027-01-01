@@ -96,6 +96,7 @@ export default new SlashCommandBuilder()
           )
       )
       .addSubcommand((command) => command.setName('list').setDescription('List your active games'))
+      .addSubcommand((command) => command.setName('sync').setDescription('Refresh Shoggoth slash commands (owner only)'))
       .addSubcommand((command) =>
         command
           .setName('fight')
