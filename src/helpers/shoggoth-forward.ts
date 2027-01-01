@@ -73,6 +73,30 @@ export async function retainForwardCommands(client: Client, payload: Application
   current.options = [...core, ...saved];
 }
 
+export function registerStartupCommands(client: Client, payload: ApplicationCommandDataResolvable[]) {
+  return withCommandRegistration(async () => {
+    if (!client.application) throw Error('Discord application is not ready.');
+    const commands = client.application.commands;
+
+    try {
+      await retainForwardCommands(client, payload);
+    } catch (error) {
+      console.warn('Could not restore Shoggoth commands; leaving /game unchanged.', error);
+      for (const command of payload) {
+        if (!('name' in command) || command.name === 'game') continue;
+        try {
+          await commands.create(command);
+        } catch (error) {
+          console.error('Failed to register /' + command.name + ':', error);
+        }
+      }
+      return;
+    }
+
+    await commands.set(payload);
+  });
+}
+
 export async function syncForwardCommands(client: Client, interaction: ChatInputCommandInteraction, manifest: unknown) {
   if (interaction.commandName !== 'game' || interaction.options.getSubcommandGroup(false) !== 'shoggoth' ||
       interaction.options.getSubcommand(false) !== 'sync') throw Error('Invalid sync interaction.');
