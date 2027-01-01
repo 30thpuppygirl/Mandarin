@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { APIApplicationCommandSubcommandGroupOption, ApplicationCommandDataResolvable, ChatInputCommandInteraction, Client } from 'discord.js';
+import { Client, ClientApplication, Collection } from 'discord.js';
+import type { ApplicationCommandDataResolvable, ApplicationCommandSubGroup, ChatInputCommandInteraction } from 'discord.js';
+import type { Mandarin } from '../types.js';
 import meta from '../commands/game/meta.js';
 import { registerStartupCommands, retainForwardCommands, syncForwardCommands, withCommandRegistration } from './shoggoth-forward.js';
 
@@ -14,14 +16,20 @@ const make = () => {
   const commands = {
     create: async (command: ApplicationCommandDataResolvable) => { created.push(structuredClone(command)); },
     set: async (payload: ApplicationCommandDataResolvable[]) => { sets.push(structuredClone(payload)); },
-  };
-  const client = { application: { id: '456', commands }, rest: {
-    get: async () => { reads++; return [structuredClone(raw), { id: '789', type: 1, name: 'unrelated' }]; },
-    patch: async (route: string, { body }: { body: { options: typeof raw.options } }) => {
-      assert.match(route, /applications\/456\/commands\/123$/);
-      writes++; raw.options = structuredClone(body.options); return raw;
+    fetch: async (options: { cache: boolean; withLocalizations: boolean }) => {
+      assert.deepEqual(options, { cache: false, withLocalizations: true });
+      reads++;
+      return new Collection<string, { id: string; type: number; name: string }>([
+        ['123', structuredClone(raw)],
+        ['789', { id: '789', type: 1, name: 'unrelated' }],
+      ]);
     },
-  } } as unknown as Client;
+    edit: async (id: string, { options }: { options: typeof raw.options }) => {
+      assert.equal(id, '123');
+      writes++; raw.options = structuredClone(options); return raw;
+    },
+  };
+  const client = { application: { id: '456', commands } } as unknown as Mandarin;
   const interaction = { id: '100', user: { id: '200' }, commandName: 'game',
     options: { getSubcommandGroup: () => 'shoggoth', getSubcommand: () => 'sync' } } as unknown as ChatInputCommandInteraction;
   const manifest = { version: 1, requestId: '100', user: '200', commands: [alias] };
@@ -71,7 +79,7 @@ test('invalid manifests cannot register commands or replace core names', async (
 
 test('failed startup read does not mutate the command payload', async () => {
   const x = make();
-  x.client.rest.get = async () => { throw Error('Discord unavailable'); };
+  x.commands.fetch = async () => { throw Error('Discord unavailable'); };
   const payload = [meta.toJSON()], copy = structuredClone(payload);
   await assert.rejects(retainForwardCommands(x.client, payload));
   assert.deepEqual(payload, copy);
@@ -105,16 +113,16 @@ test('normal startup uses one bulk registration with retained aliases and all ot
 test('failed alias lookup upserts unrelated commands without touching /game', async () => {
   const x = make();
   await syncForwardCommands(x.client, x.interaction, x.manifest);
-  const get = x.client.rest.get;
+  const get = x.commands.fetch;
   const before = structuredClone(x.raw);
-  x.client.rest.get = async () => { throw Error('Discord command lookup unavailable'); };
+  x.commands.fetch = async () => { throw Error('Discord command lookup unavailable'); };
   await registerStartupCommands(x.client, [meta.toJSON(), moderation, badges]);
   assert.deepEqual(x.created, [moderation, badges]);
   assert.equal(x.sets.length, 0);
   assert.equal(x.writes(), 1);
   assert.deepEqual(x.raw, before);
 
-  x.client.rest.get = get;
+  x.commands.fetch = get;
   await registerStartupCommands(x.client, [meta.toJSON(), moderation, badges]);
   assert.equal(x.sets.length, 1);
   assert.deepEqual((x.sets[0][0] as ReturnType<typeof meta.toJSON>).options, [before.options[0]]);
@@ -122,7 +130,7 @@ test('failed alias lookup upserts unrelated commands without touching /game', as
 
 test('one failed fallback upsert does not block the remaining commands', async () => {
   const x = make();
-  x.client.rest.get = async () => { throw Error('Lookup unavailable'); };
+  x.commands.fetch = async () => { throw Error('Lookup unavailable'); };
   const create = x.commands.create;
   x.commands.create = async (command) => {
     if ('name' in command && command.name === moderation.name) throw Error('Invalid moderation command');
@@ -136,8 +144,8 @@ test('one failed fallback upsert does not block the remaining commands', async (
 
 test('invalid registered aliases also take the non-destructive fallback', async () => {
   const x = make();
-  const group = x.raw.options[0] as APIApplicationCommandSubcommandGroupOption;
-  group.options!.push({ type: 1, name: 'invalid', description: 'Invalid', options: [{ type: 3, name: 'text', description: 'Text' }] });
+  const group = x.raw.options[0] as ApplicationCommandSubGroup;
+  group.options = [...group.options!, { type: 1, name: 'invalid', description: 'Invalid', options: [{ type: 3, name: 'text', description: 'Text' }] }];
   const before = structuredClone(x.raw);
   await registerStartupCommands(x.client, [meta.toJSON(), moderation]);
   assert.deepEqual(x.created, [moderation]);
@@ -151,4 +159,53 @@ test('failed bulk registration does not start a second set of writes', async () 
   await assert.rejects(registerStartupCommands(x.client, [meta.toJSON(), moderation]));
   assert.deepEqual(x.created, []);
   assert.equal(x.writes(), 0);
+});
+
+
+test('Discord command manager preserves localization, choices and bounds when updating /game', async () => {
+  const client = new Client({ intents: [] }) as Mandarin;
+  // Simulate Discord's ready application without opening a Gateway connection.
+  Object.defineProperty(client, 'application', {
+    value: Reflect.construct(ClientApplication, [client, { id: '456', name: 'Mandarin test', description: 'Test' }]),
+  });
+  const other = {
+    type: 2, name: 'other', description: 'Unrelated group',
+    name_localizations: { fr: 'autre' },
+    options: [{
+      type: 1, name: 'play', description: 'Play',
+      options: [{ type: 4, name: 'rounds', description: 'Rounds', required: true, min_value: 1, max_value: 9 },
+        { type: 3, name: 'mode', description: 'Mode', required: false,
+          choices: [{ name: 'Normal', value: 'normal' }] }],
+    }],
+  };
+  const raw = {
+    ...JSON.parse(JSON.stringify(meta.toJSON())), id: '123', application_id: '456', type: 1,
+  };
+  raw.options.push(other);
+  const before = structuredClone(raw);
+  let writes = 0;
+  client.rest.get = (async () => [structuredClone(raw)]) as typeof client.rest.get;
+  client.rest.patch = (async (route: string, { body }: { body: { options: typeof raw.options } }) => {
+    assert.match(route, /applications\/456\/commands\/123$/);
+    writes++;
+    raw.options = JSON.parse(JSON.stringify(body.options));
+    return structuredClone(raw);
+  }) as typeof client.rest.patch;
+  const { interaction, manifest } = make();
+  try {
+    await syncForwardCommands(client, interaction, manifest);
+    assert.equal(writes, 1);
+    assert.deepEqual(raw.options[1], before.options[1]);
+    const holdem = raw.options[0].options.find((command: { name: string }) => command.name === 'holdem');
+    const oldHoldem = before.options[0].options.find((command: { name: string }) => command.name === 'holdem');
+    assert.deepEqual(holdem, oldHoldem);
+    assert.deepEqual(raw.options[0].options.at(-1), alias);
+    await syncForwardCommands(client, interaction, manifest);
+    assert.equal(writes, 1);
+    const payload = [meta.toJSON()];
+    await retainForwardCommands(client, payload);
+    assert.equal((payload[0].options![0] as ApplicationCommandSubGroup).options!.at(-1)!.name, alias.name);
+  } finally {
+    client.destroy();
+  }
 });

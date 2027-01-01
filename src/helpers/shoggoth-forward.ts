@@ -1,22 +1,16 @@
-import { ApplicationCommandOptionType, ApplicationCommandType, Routes } from 'discord.js';
+import { ApplicationCommandOptionType, ApplicationCommandType, SlashCommandSubcommandBuilder } from 'discord.js';
 import type {
-  APIApplicationCommand,
-  APIApplicationCommandOption,
-  APIApplicationCommandSubcommandGroupOption,
-  APIApplicationCommandSubcommandOption,
+  ApplicationCommandOption,
+  ApplicationCommandSubGroup,
+  ApplicationCommandSubCommand,
+  ApplicationCommandSubCommandData,
   ApplicationCommandDataResolvable,
   ChatInputCommandInteraction,
-  Client,
 } from 'discord.js';
+import type { Mandarin } from '../types.js';
 import gameMeta from '../commands/game/meta.js';
 
-const localGroup = gameMeta.toJSON().options?.find(
-  (option): option is APIApplicationCommandSubcommandGroupOption =>
-    option.type === ApplicationCommandOptionType.SubcommandGroup && option.name === 'shoggoth'
-);
-if (!localGroup?.options) throw Error('Missing Shoggoth command group.');
-
-const core = localGroup.options;
+const core = group(gameMeta.toJSON().options).options;
 const coreNames = new Set(core.map((command) => command.name));
 let registration: Promise<unknown> = Promise.resolve();
 
@@ -26,16 +20,16 @@ export function withCommandRegistration<T>(run: () => Promise<T>): Promise<T> {
   return next;
 }
 
-function group(options: APIApplicationCommandOption[] = []) {
+function group(options: readonly ApplicationCommandOption[] = []) {
   const match = options.find(
-    (option): option is APIApplicationCommandSubcommandGroupOption =>
+    (option): option is ApplicationCommandSubGroup =>
       option.type === ApplicationCommandOptionType.SubcommandGroup && option.name === 'shoggoth'
   );
   if (!match?.options) throw Error('Missing registered Shoggoth group.');
-  return match as APIApplicationCommandSubcommandGroupOption & { options: APIApplicationCommandSubcommandOption[] };
+  return match as ApplicationCommandSubGroup & { options: readonly ApplicationCommandSubCommand[] };
 }
 
-function extras(input: unknown): APIApplicationCommandSubcommandOption[] {
+function extras(input: unknown): ApplicationCommandSubCommandData[] {
   if (!Array.isArray(input) || input.length > 25 - core.length)
     throw Error('Invalid Shoggoth command count.');
 
@@ -50,21 +44,25 @@ function extras(input: unknown): APIApplicationCommandSubcommandOption[] {
     names.add(command.name);
     // Only simple launcher aliases are accepted. Never register arbitrary command
     // groups, functions, permissions, localizations or option handlers from the API.
-    return { type: ApplicationCommandOptionType.Subcommand, name: command.name, description: command.description, options: [] };
+    const { type, name, description } = new SlashCommandSubcommandBuilder()
+      .setName(command.name)
+      .setDescription(command.description)
+      .toJSON();
+    return { type, name, description, options: [] };
   });
 }
 
-async function registeredGame(client: Client) {
+async function registeredGame(client: Mandarin) {
   if (!client.application) throw Error('Discord application is not ready.');
-  const commands = await client.rest.get(Routes.applicationCommands(client.application.id)) as APIApplicationCommand[];
+  const commands = await client.application.commands.fetch({ cache: false, withLocalizations: true });
   return commands.find((command) => command.type === ApplicationCommandType.ChatInput && command.name === 'game');
 }
 
 // Discord keeps the last registered aliases. Preserve those when our normal
 // startup registration runs; no request to Shoggoth and no polling is needed.
-export async function retainForwardCommands(client: Client, payload: ApplicationCommandDataResolvable[]) {
+export async function retainForwardCommands(client: Mandarin, payload: ApplicationCommandDataResolvable[]) {
   const game = payload.find((command) => 'name' in command && command.name === 'game') as
-    (ApplicationCommandDataResolvable & { options?: APIApplicationCommandOption[] }) | undefined;
+    (ApplicationCommandDataResolvable & { options?: ApplicationCommandOption[] }) | undefined;
   if (!game) return;
   const remote = await registeredGame(client);
   if (!remote) return;
@@ -73,7 +71,7 @@ export async function retainForwardCommands(client: Client, payload: Application
   current.options = [...core, ...saved];
 }
 
-export function registerStartupCommands(client: Client, payload: ApplicationCommandDataResolvable[]) {
+export function registerStartupCommands(client: Mandarin, payload: ApplicationCommandDataResolvable[]) {
   return withCommandRegistration(async () => {
     if (!client.application) throw Error('Discord application is not ready.');
     const commands = client.application.commands;
@@ -97,7 +95,7 @@ export function registerStartupCommands(client: Client, payload: ApplicationComm
   });
 }
 
-export async function syncForwardCommands(client: Client, interaction: ChatInputCommandInteraction, manifest: unknown) {
+export async function syncForwardCommands(client: Mandarin, interaction: ChatInputCommandInteraction, manifest: unknown) {
   if (interaction.commandName !== 'game' || interaction.options.getSubcommandGroup(false) !== 'shoggoth' ||
       interaction.options.getSubcommand(false) !== 'sync') throw Error('Invalid sync interaction.');
   if (!manifest || typeof manifest !== 'object') throw Error('Missing Shoggoth manifest.');
@@ -120,10 +118,13 @@ export async function syncForwardCommands(client: Client, interaction: ChatInput
     if (unchanged && current.options.filter((entry) => coreNames.has(entry.name)).length === core.length)
       return 'Shoggoth commands already up to date (' + next.length + ' additional games).';
 
-    await client.rest.patch(Routes.applicationCommand(client.application.id, game.id), {
-      body: { options: game.options?.map((option) => option === current
-        ? { ...current, options: [...pinned, ...next] }
-        : option) },
+    await client.application.commands.edit(game.id, {
+      options: game.options.map((option) => {
+        if (option === current) return { ...current, options: [...pinned, ...next] };
+        if (option.type === ApplicationCommandOptionType.SubcommandGroup)
+          return { ...option, options: option.options ?? [] };
+        return option;
+      }),
     });
     return 'Shoggoth commands synced (' + next.length + ' additional games). Discord may take a little time to refresh.';
   });

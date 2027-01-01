@@ -1,5 +1,5 @@
 import { MessageFlags, MessageFlagsBitField } from 'discord.js';
-import type { Client, RepliableInteraction } from 'discord.js';
+import type { Client, InteractionReplyOptions, RepliableInteraction } from 'discord.js';
 
 export type ShoggothRequest = {
   requestId: string;
@@ -215,7 +215,7 @@ export async function applyEffects(
 }
 
 export async function failed(interaction: RepliableInteraction, deferredUpdate = false) {
-  const payload = { content: 'Failed to request Shoggoth API', flags: MessageFlags.Ephemeral as const };
+  const payload: InteractionReplyOptions = { content: 'Failed to request Shoggoth API', flags: [MessageFlags.Ephemeral] };
   if (!interaction.deferred && !interaction.replied) await interaction.reply(payload).catch(() => null);
   else if (!deferredUpdate && interaction.deferred && !interaction.replied && interaction.ephemeral)
     await interaction.editReply({ content: payload.content }).catch(() => null);
