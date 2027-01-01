@@ -94,11 +94,9 @@ client.on('clientReady', async () => {
   console.info(
     `Hello, I am ${client.user.tag} with ${payload.length} commands on the way to Discord`
   );
-  try {
-    await registerStartupCommands(client, payload);
-  } catch (error) {
+  await registerStartupCommands(client, payload).catch((error) => {
     console.error('Failed to register commands:', error);
-  }
+  });
 });
 
 client.on('interactionCreate', async (interaction) => {

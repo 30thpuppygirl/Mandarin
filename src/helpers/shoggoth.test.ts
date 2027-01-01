@@ -11,7 +11,7 @@ const move = {
   revision: 1, placeholder: 'api-test', payload,
 };
 
-function channelMock(latest: string, bindStatus: number | 'lost' = 200, options: { sendFails?: boolean; oldDeleteFails?: boolean; author?: string } = {}) {
+function channelMock(latest: string, bindStatus: number | 'lost' | (number | 'lost')[] = 200, options: { sendFails?: boolean; oldDeleteFails?: boolean; author?: string } = {}) {
   const calls: string[] = [];
   const flags = new MessageFlagsBitField(0);
   const old = {
@@ -39,6 +39,7 @@ function channelMock(latest: string, bindStatus: number | 'lost' = 200, options:
     async editReply() { calls.push('edit-reply'); },
   };
   const previousFetch = globalThis.fetch;
+  let attempts = 0;
   globalThis.fetch = async (_url, init) => {
     const body = JSON.parse(String(init?.body));
     assert.equal(body.kind, 'bind');
@@ -47,8 +48,10 @@ function channelMock(latest: string, bindStatus: number | 'lost' = 200, options:
     assert.equal(body.requestId, '102');
     assert.equal(body.revision, 1);
     calls.push('bind');
-    if (bindStatus === 'lost') throw Error('Network timeout');
-    return new Response(JSON.stringify({ effects: [] }), { status: bindStatus });
+    const status = Array.isArray(bindStatus) ? bindStatus[attempts++] : bindStatus;
+    if (status === undefined) throw Error('Unexpected extra bind request');
+    if (status === 'lost') throw Error('Network timeout');
+    return new Response(JSON.stringify({ effects: [] }), { status });
   };
   return { calls, client, interaction, restore: () => { globalThis.fetch = previousFetch; } };
 }
@@ -67,14 +70,30 @@ test('newer chat: send, bind, then delete the old board', async () => {
   } finally { m.restore(); }
 });
 test('rejected binding: discard only the new board', async () => {
-  const m = channelMock('101', 400);
-  try {
-    await applyEffects(m.client as any, m.interaction as any, [move], true);
-    assert.deepEqual(m.calls, ['check-newest', 'send', 'bind', 'delete-new']);
-  } finally { m.restore(); }
+  for (const status of [400, 409]) {
+    const m = channelMock('101', status);
+    try {
+      await applyEffects(m.client as any, m.interaction as any, [move], true);
+      assert.deepEqual(m.calls, ['check-newest', 'send', 'bind', 'delete-new']);
+    } finally { m.restore(); }
+  }
 });
 test('ambiguous binding: retry once and do not delete either board', async () => {
   const m = channelMock('101', 'lost');
+  try {
+    await applyEffects(m.client as any, m.interaction as any, [move], true);
+    assert.deepEqual(m.calls, ['check-newest', 'send', 'bind', 'bind']);
+  } finally { m.restore(); }
+});
+test('a lost response followed by a successful retry deletes only the old board', async () => {
+  const m = channelMock('101', ['lost', 200]);
+  try {
+    await applyEffects(m.client as any, m.interaction as any, [move], true);
+    assert.deepEqual(m.calls, ['check-newest', 'send', 'bind', 'bind', 'delete-old']);
+  } finally { m.restore(); }
+});
+test('a lost response followed by a rejection retains both boards', async () => {
+  const m = channelMock('101', ['lost', 409]);
   try {
     await applyEffects(m.client as any, m.interaction as any, [move], true);
     assert.deepEqual(m.calls, ['check-newest', 'send', 'bind', 'bind']);

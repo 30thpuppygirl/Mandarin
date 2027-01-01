@@ -114,22 +114,19 @@ async function moveBoard(client: Client, interaction: RepliableInteraction, effe
     placeholder: effect.placeholder,
   };
 
-  try {
-    await request(binding);
-  } catch (error) {
+  const bound = await request(binding).catch(async (error) => {
     // A rejection leaves the original board active. A lost response may
     // already have committed the binding, so retry with the same request ID.
     if (error instanceof RequestError && [400, 409].includes(error.status)) {
       await message.delete().catch(() => null);
-      return;
+      return null;
     }
-    try {
-      await request(binding);
-    } catch {
+    return request(binding).catch(() => {
       console.warn('Could not confirm Shoggoth board binding; leaving both messages in place.');
-      return;
-    }
-  }
+      return null;
+    });
+  });
+  if (bound === null) return;
 
   await old.delete().catch(async () => {
     await old.edit({ components: [] }).catch(() => null);
